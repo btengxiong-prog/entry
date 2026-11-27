@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Document Assistant | ລະບົບຈັດການເອກະສານຂາເຂົ້າ</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --navy: #12345a; --blue: #2463a6; --gold: #d6a94b;
+      --bg: #f3f6fa; --ink: #172638; --muted: #6b7b8e;
+      --line: #e0e7ef; --white: #fff; --green: #16865d; --red: #c44747;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: "Noto Sans Lao", "Phetsarath OT", Arial, sans-serif;
+      font-size: 14px;
+      height: 100vh; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+
+    /* Header & Layout */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      background: linear-gradient(120deg, #102b4d, #1d548b);
+      color: #fff; padding: 18px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      box-shadow: 0 4px 18px #12345a22;
+    }
+    .brand { display: flex; gap: 13px; align-items: center; }
+    .logo {
+      width: 46px; height: 46px; border-radius: 13px;
+      background: #ffffff20; border: 1px solid #ffffff40;
+      display: grid; place-items: center; font-size: 23px;
+    }
+    .brand h1 { font-size: 19px; margin: 0 0 4px; }
+    .brand p { margin: 0; color: #d7e7f8; font-size: 12px; }
+    .header-right { font-size: 12px; text-align: right; color: #d7e7f8; }
+    .shell { display: grid; grid-template-columns: 230px 1fr; flex: 1; min-height: 0; overflow: hidden; }
+
+    /* Sidebar Navigation */
+    aside {
+      height: 100%; overflow-y: auto; scrollbar-width: thin;
+      background: linear-gradient(180deg, #174879 0%, var(--navy) 100%);
+      border-right: 1px solid #0d2a49; padding: 18px 12px; color: #fff;
+      box-shadow: 4px 0 18px #12345a12;
+    }
+    .nav-title { font-size: 11px; color: #c3d8ef; padding: 8px 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .nav {
+      width: 100%; border: 0; background: transparent; text-align: left;
+      padding: 12px; border-radius: 9px; color: #f2f7fd; cursor: pointer;
+      font: inherit; display: flex; gap: 10px; align-items: center; margin: 3px 0;
+      transition: background .18s, color .18s, transform .18s;
+    }
+    .nav:hover { background: #ffffff18; color: #fff; transform: translateX(2px); }
+    .nav.active { background: #fff; color: #174879; font-weight: 700; box-shadow: 0 3px 12px #071d3328; }
+    .nav .ico { width: 22px; text-align: center; font-size: 17px; }
+    .aside-note {
+      margin: 25px 8px 0; padding: 12px; background: #ffffff12;
+      border: 1px solid #ffffff30; border-radius: 10px;
+      color: #e3eefb; font-size: 11px; line-height: 1.8;
+    }
+
+    /* Main Content & Pages */
+    main {
+      padding: 0; min-width: 0; height: 100%; overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .page { display: none; padding: 24px; flex: 1; }
+    .page.active { display: block; }
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .page-head h2 { margin: 0 0 7px; font-size: 22px; color: var(--navy); }
+    .page-head p { margin: 0; color: var(--muted); }
+
+    /* Buttons & Inputs */
+    .btn {
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      padding: 10px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 600;
+    }
+    .btn:hover { filter: brightness(.97); }
+    .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn.gold { background: var(--gold); color: #26384b; border-color: var(--gold); }
+    .btn.danger { color: var(--red); }
+    .btn.small { padding: 7px 10px; font-size: 12px; }
+
+    /* Cards & Panels */
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat, .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 8px #193d5c08; }
+    .stat { padding: 17px; }
+    .stat .label { color: var(--muted); font-size: 12px; }
+    .stat .num { font-size: 27px; font-weight: 800; color: var(--navy); margin: 8px 0; }
+    .stat .sub { font-size: 11px; color: var(--muted); }
+    .panel { padding: 18px; margin-bottom: 18px; }
+    .panel h3 { margin: 0 0 15px; color: var(--navy); font-size: 16px; }
+    .grid2 { display: grid; grid-template-columns: 1.05fr .95fr; gap: 18px; }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 12px; font-weight: 700; color: #536477; }
+    input, select, textarea {
+      width: 100%; border: 1px solid #d6e0ea; border-radius: 8px;
+      padding: 10px 11px; background: #fff; color: var(--ink); font: inherit; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #6b9ed3; box-shadow: 0 0 0 3px #2463a610; }
+    textarea { min-height: 95px; resize: vertical; line-height: 1.8; }
+
+    /* Upload & Progress */
+    .upload {
+      display: block;
+      border: 2px dashed #b8cde2; border-radius: 12px; background: #f8fbff;
+      padding: 27px; text-align: center; cursor: pointer;
+    }
+    .upload .big { font-size: 32px; margin-bottom: 8px; }
+    .upload strong { display: block; color: var(--navy); margin-bottom: 6px; }
+    .upload small { color: var(--muted); }
+    .file-meta { margin-top: 12px; font-size: 12px; color: var(--muted); word-break: break-word; }
+    .progress { height: 6px; background: #e6edf5; border-radius: 8px; overflow: hidden; margin-top: 10px; }
+    .progress span { display: block; height: 100%; background: var(--blue); width: 0; transition: width .2s; }
+
+    /* Tables & Status */
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .toolbar input { max-width: 320px; }
+    .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
+    table { width: 100%; border-collapse: collapse; min-width: 720px; background: #fff; }
+    th, td { padding: 12px 13px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: #f5f8fc; color: #52657a; font-size: 12px; white-space: nowrap; }
+    td { font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+    .status {
+      display: inline-block; padding: 4px 8px; border-radius: 20px;
+      background: #eef3f8; color: #536477; font-size: 11px; white-space: nowrap;
+    }
+    .status.wait { background: #fff4dd; color: #926b1a; }
+    .status.done { background: #e5f6ee; color: var(--green); }
+    .status.review { background: #e8f1ff; color: var(--blue); }
+    .empty { text-align: center; color: var(--muted); padding: 30px; }
+
+    /* Analysis & Utilities */
+    .analysis-box {
+      background: #f7faff; border: 1px solid #dbe8f6; border-radius: 10px;
+      padding: 14px; line-height: 1.9; white-space: pre-wrap; min-height: 100px;
+    }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .muted { color: var(--muted); }
+    .smalltext { font-size: 11px; line-height: 1.8; }
+    .actions { display: flex; gap: 7px; flex-wrap: wrap; }
+    .record-title { font-weight: 700; color: var(--navy); }
+    .warn-box {
+      margin-top: 15px; color: #b15d32; background: #fff8ee;
+      border: 1px solid #f2dfc8; padding: 12px; border-radius: 8px;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #173e66; color: #fff;
+      padding: 13px 18px; border-radius: 9px; box-shadow: 0 6px 24px #0002;
+      display: none; z-index: 10; max-width: 360px;
+    }
+    .footer {
+      margin-top: auto;
+      width: 100%;
+      padding: 15px 24px;
+      background: linear-gradient(120deg, #102b4d 0%, #1a4b80 55%, #12345a 100%);
+      border: 0;
+      border-top: 3px solid var(--gold);
+      border-radius: 0;
+      box-shadow: 0 -4px 16px #102b4d1a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      color: #eef5fc;
+    }
+    .footer-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 13.5px;
+      color: #ffffff;
+      letter-spacing: 0.01em;
+    }
+    .footer-sep {
+      color: #ffffff45;
+      font-size: 14px;
+      user-select: none;
+    }
+    .footer-dev {
+      font-size: 13px;
+      color: #d8e7f8;
+    }
+    .footer-dev strong {
+      color: #f7d379;
+      font-weight: 800;
+      text-shadow: 0 1px 2px #00000033;
+    }
+    .footer-phones {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .footer-phone-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: #ffffff1a;
+      border: 1px solid #f7d37970;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background .18s, color .18s, transform .18s, box-shadow .18s;
+    }
+    .footer-phone-badge:hover {
+      background: var(--gold);
+      color: #102b4d;
+      border-color: var(--gold);
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px #d6a94b55;
+    }
+
+    /* Responsive */
+    @media (max-width: 1000px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .grid2, .split { grid-template-columns: 1fr; }
+      .shell { grid-template-columns: 190px 1fr; }
+      .page { padding: 16px; }
+    }
+    @media (max-width: 700px) {
+      body { height: auto; overflow: auto; display: block; }
+      header { padding: 14px; }
+      .header-right, .nav-title, .aside-note, .nav .ico { display: none; }
+      .shell { display: block; height: auto; overflow: visible; }
+      aside { height: auto; display: flex; overflow: auto; padding: 8px; border-bottom: 1px solid var(--line); }
+      main { height: auto; overflow-y: visible; display: block; }
+      .page { padding: 13px; }
+      .nav { white-space: nowrap; width: auto; margin: 0 3px; padding: 9px; }
+      main { padding: 13px; }
+      .cards { gap: 8px; }
+      .stat { padding: 12px; }
+      .stat .num { font-size: 22px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .page-head { flex-direction: column; }
+      .page-head h2 { font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">📄</div>
+    <div>
+      <h1>AI Document Assistant</h1>
+      <p>ລະບົບຈັດການເອກະສານຂາເຂົ້າ</p>
+    </div>
+  </div>
+  <div class="header-right">ຫ້ອງການພະແນກ<br><span id="today"></span></div>
+</header>
+
+<div class="shell">
+  <aside>
+    <div class="nav-title">ເມນູຫຼັກ</div>
+    <button class="nav active" data-page="dashboard"><span class="ico">▦</span>ໜ້າຫຼັກ</button>
+    <button class="nav" data-page="upload"><span class="ico">＋</span>ຮັບເອກະສານ</button>
+    <button class="nav" data-page="documents"><span class="ico">▤</span>ເອກະສານຂາເຂົ້າ</button>
+    <button class="nav" data-page="analysis"><span class="ico">✦</span>AI ວິເຄາະ</button>
+    <button class="nav" data-page="followup"><span class="ico">☑</span>ຕິດຕາມວຽກ</button>
+    <button class="nav" data-page="settings"><span class="ico">⚙</span>ຕັ້ງຄ່າ AI</button>
+    <div class="aside-note">
+      💡 ຄຳແນະນຳ<br>
+      ເອກະສານທີ່ອັບໂຫຼດຈະເກັບໃນ Browser ຂອງຄອມພິວເຕີນີ້. ຄວນສຳຮອງຂໍ້ມູນເປັນປະຈຳ.
+    </div>
+  </aside>
+
+  <main>
+    <!-- 1. ໜ້າຫຼັກ -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-head">
+        <div>
+          <h2>ໜ້າຫຼັກລະບົບ</h2>
+          <p>ພາບລວມການຮັບ ແລະ ຕິດຕາມເອກະສານຂາເຂົ້າ</p>
+        </div>
+        <button class="btn primary" onclick="showPage('upload')">＋ ຮັບເອກະສານໃໝ່</button>
+      </div>
+      <div class="cards">
+        <div class="stat"><div class="label">ເອກະສານທັງໝົດ</div><div class="num" id="stat-total">0</div><div class="sub">ເອກະສານໃນລະບົບ</div></div>
+        <div class="stat"><div class="label">ລໍຖ້າພິຈາລະນາ</div><div class="num" id="stat-wait">0</div><div class="sub">ຍັງບໍ່ສຳເລັດ</div></div>
+        <div class="stat"><div class="label">ສຳເລັດແລ້ວ</div><div class="num" id="stat-done">0</div><div class="sub">ບັນທຶກຜົນແລ້ວ</div></div>
+        <div class="stat"><div class="label">ເອກະສານເດືອນນີ້</div><div class="num" id="stat-month">0</div><div class="sub">ຮັບເຂົ້າໃນເດືອນປັດຈຸບັນ</div></div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h3>ເອກະສານຮັບເຂົ້າຫຼ້າສຸດ</h3><div id="recent"></div></div>
+        <div class="panel">
+          <h3>ຂັ້ນຕອນການໃຊ້ງານ</h3>
+          <div class="smalltext muted">
+            ① ອັບໂຫຼດເອກະສານ<br>
+            ② ກວດຂໍ້ມູນ ແລະ ບັນທຶກ<br>
+            ③ ກົດອ່ານເນື້ອໃນ / AI ວິເຄາະ<br>
+            ④ ກະກຽມບົດສະເໜີ<br>
+            ⑤ ບັນທຶກຄຳເຫັນຜູ້ບໍລິຫານ<br>
+            ⑥ ປັບສະຖານະ ແລະ ສຳຮອງຂໍ້ມູນ
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ຮັບເອກະສານ -->
+    <section class="page" id="page-upload">
+      <div class="page-head">
+        <div>
+          <h2>ຮັບເອກະສານຂາເຂົ້າ</h2>
+          <p>ເພີ່ມເອກະສານໃໝ່ ແລະ ກຽມຂໍ້ມູນສະເໜີ</p>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel" style="display:flex; flex-direction:column;">
+          <h3>ໄຟລ໌ເອກະສານ</h3>
+          <label class="upload" for="fileInput">
+            <div class="big">☁️</div>
+            <strong>ກົດເພື່ອເລືອກໄຟລ໌ ຫຼື ລາກໄຟລ໌ມາວາງ</strong>
+            <small>PDF, DOCX, TXT, JPG, PNG (ໄຟລ໌ສະແກນຮອງຮັບ OCR)</small>
+          </label>
+          <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" hidden>
+          <div class="file-meta" id="fileMeta">ຍັງບໍ່ໄດ້ເລືອກໄຟລ໌</div>
+          <div class="progress"><span id="progressBar"></span></div>
+          <div class="smalltext muted" id="progressText"></div>
+          <div class="field" style="margin-top:15px; flex:1; display:flex; flex-direction:column;">
+            <label>ເນື້ອໃນທີ່ອ່ານໄດ້ (ສາມາດກວດແກ້ໄດ້)</label>
+            <textarea id="extractedText" style="flex:1; min-height:360px;" placeholder="ເມື່ອເລືອກໄຟລ໌ ເນື້ອໃນຈະປາກົດຢູ່ນີ້..."></textarea>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>ລາຍລະອຽດເອກະສານ</h3>
+          <div class="form-grid">
+            <div class="field"><label>ເລກທີໜັງສື</label><input id="docNo" placeholder="ເຊັ່ນ 2951/ຫກ"></div>
+            <div class="field"><label>ວັນທີໜັງສື</label><input id="docDate" type="date"></div>
+            <div class="field">
+              <label>ປະເພດເອກະສານ</label>
+              <select id="docType">
+                <option>ໜັງສືເຊີນ</option><option>ໜັງສືສະເໜີ</option><option>ໜັງສືແຈ້ງການ</option>
+                <option>ໜັງສືສັ່ງການ</option><option>ບົດລາຍງານ</option><option>ແຜນການ</option><option>ອື່ນໆ</option>
+              </select>
+            </div>
+            <div class="field"><label>ຜູ້ສົ່ງ / ພາກສ່ວນ</label><input id="docSender" placeholder="ຊື່ກະຊວງ/ພະແນກ"></div>
+            <div class="field full"><label>ເລື່ອງ</label><input id="docSubject" placeholder="ຫົວຂໍ້ສຳຄັນຂອງໜັງສື"></div>
+            <div class="field full"><label>ສາລະສຳຄັນ / ສະຫຼຸບ</label><textarea id="docSummary" placeholder="ສະຫຼຸບເນື້ອໃນ..."></textarea></div>
+            <div class="field"><label>ກຳນົດສົ່ງຄືນ / ວັນກຳນົດ</label><input id="docDeadline" type="date"></div>
+            <div class="field">
+              <label>ສະຖານະ</label>
+              <select id="docStatus">
+                <option value="wait">ລໍຖ້າພິຈາລະນາ</option>
+                <option value="review">ກຳລັງດຳເນີນ</option>
+                <option value="done">ສຳເລັດແລ້ວ</option>
+              </select>
+            </div>
+            <div class="field full">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label>ເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກ (AI ຮ່າງອັດຕະໂນມັດ)</label>
+                <div class="actions">
+                  <button type="button" class="btn small" id="reDraftAiBtn">✨ ໃຫ້ AI ຮ່າງໃໝ່</button>
+                  <button type="button" class="btn small gold" id="copyCommentBtn">📋 ຄັດລອກຄຳເຫັນ</button>
+                </div>
+              </div>
+              <textarea id="docComment" style="min-height:150px" placeholder="ເມື່ອອັບໂຫຼດເອກະສານ AI ຈະຮ່າງເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກຢູ່ບ່ອນນີ້ອັດຕະໂນມັດ..."></textarea>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:15px">
+            <button class="btn primary" id="saveBtn">💾 ບັນທຶກເອກະສານ</button>
+            <button class="btn" id="clearBtn">ລ້າງຟອມ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ເອກະສານຂາເຂົ້າ -->
+    <section class="page" id="page-documents">
+      <div class="page-head">
+        <div>
+          <h2>ເອກະສານຂາເຂົ້າ</h2>
+          <p>ຄົ້ນຫາ, ເບິ່ງ, ແກ້ໄຂ ແລະ ຕິດຕາມເອກະສານ</p>
+        </div>
+        <button class="btn primary" onclick="showPage('upload')">＋ ເພີ່ມໃໝ່</button>
+      </div>
+      <div class="panel">
+        <div class="toolbar">
+          <input id="searchDocs" placeholder="ຄົ້ນຫາເລກທີ, ເລື່ອງ, ຜູ້ສົ່ງ...">
+          <select id="filterStatus" style="max-width:220px">
+            <option value="">ທຸກສະຖານະ</option>
+            <option value="wait">ລໍຖ້າພິຈາລະນາ</option>
+            <option value="review">ກຳລັງດຳເນີນ</option>
+            <option value="done">ສຳເລັດແລ້ວ</option>
+          </select>
+          <button class="btn" id="exportBtn">⬇ ສົ່ງອອກ CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ເລກທີ / ວັນທີ</th><th>ເລື່ອງ</th><th>ຜູ້ສົ່ງ</th><th>ສະຖານະ</th><th>ຈັດການ</th></tr>
+            </thead>
+            <tbody id="docsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. AI ວິເຄາະ -->
+    <section class="page" id="page-analysis">
+      <div class="page-head">
+        <div>
+          <h2>AI ອ່ານ ແລະ ວິເຄາະເອກະສານ</h2>
+          <p>ສະຫຼຸບສາລະສຳຄັນ ແລະ ຮ່າງຄຳເຫັນສະເໜີຜູ້ບໍລິຫານ</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="field"><label>ເລືອກເອກະສານ</label><select id="analysisDoc"></select></div>
+        <div class="actions" style="margin:12px 0">
+          <button class="btn primary" id="aiAnalyze">✦ ວິເຄາະດ້ວຍ AI</button>
+          <button class="btn" id="localAnalyze">ສະຫຼຸບພື້ນຖານ (ບໍ່ໃຊ້ AI)</button>
+          <button class="btn" id="draftBtn">ຮ່າງຄຳເຫັນ</button>
+        </div>
+        <div class="split">
+          <div><h3>ເນື້ອໃນເອກະສານ</h3><div class="analysis-box" id="analysisSource">ເລືອກເອກະສານເພື່ອສະແດງເນື້ອໃນ</div></div>
+          <div><h3>ຜົນການວິເຄາະ</h3><div class="analysis-box" id="analysisResult">ຜົນການວິເຄາະຈະສະແດງຢູ່ນີ້</div></div>
+        </div>
+        <div class="smalltext muted" style="margin-top:12px">
+          ກວດສອບຜົນຈາກ AI ກ່ອນນຳໄປໃຊ້ເປັນເອກະສານທາງການ. AI ອາດອ່ານວັນທີ ຫຼື ເລກທີຜິດໄດ້.
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ຕິດຕາມວຽກ -->
+    <section class="page" id="page-followup">
+      <div class="page-head">
+        <div>
+          <h2>ຕິດຕາມວຽກ</h2>
+          <p>ກວດສອບເອກະສານທີ່ລໍຖ້າຄຳເຫັນ ຫຼື ການດຳເນີນ</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ເລກທີ</th><th>ເລື່ອງ</th><th>ກຳນົດວັນທີ</th><th>ສະຖານະ</th><th>ຄຳເຫັນ/ມອບໝາຍ</th></tr>
+            </thead>
+            <tbody id="followTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ຕັ້ງຄ່າ -->
+    <section class="page" id="page-settings">
+      <div class="page-head">
+        <div>
+          <h2>ຕັ້ງຄ່າ AI</h2>
+          <p>ກຳນົດ API ສຳລັບການວິເຄາະເອກະສານ</p>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>ການເຊື່ອມຕໍ່ AI (Google Gemini ຫຼັກ + Groq ສຳຮອງອັດຕະໂນມັດ)</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label>ຜູ້ໃຫ້ບໍລິການຫຼັກ (Primary Provider)</label>
+            <select id="primaryProvider">
+              <option value="gemini">Google Gemini (ແນະນຳສຳລັບພາສາລາວ)</option>
+              <option value="groq">Groq (ຄວາມໄວສູງ)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>ລະບົບສະຫຼັບອັດຕະໂນມັດ (Auto Fallback)</label>
+            <select id="enableFallback">
+              <option value="true">ເປີດໃຊ້ງານ (ສະຫຼັບທັນທີເມື່ອລະບົບຫຼັກຂັດຂ້ອງ)</option>
+              <option value="false">ປິດໃຊ້ງານ (ໃຊ້ສະເພາະລະບົບຫຼັກ)</option>
+            </select>
+          </div>
+
+          <div class="field full" style="border-top:1px solid var(--line); padding-top:12px; margin-top:4px;">
+            <strong style="color:var(--navy)">1. ຕັ້ງຄ່າ Google Gemini</strong>
+          </div>
+          <div class="field">
+            <label>Gemini API Key</label>
+            <input id="geminiKey" type="password" placeholder="AIzaSy...">
+          </div>
+          <div class="field">
+            <label>Gemini Model</label>
+            <select id="geminiModel">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (ແນະນຳ - ອ່ານພາສາລາວແມ່ນຍຳ ແລະ ໄວ)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (ວິເຄາະເລິກລະອຽດ)</option>
+            </select>
+          </div>
+
+          <div class="field full" style="border-top:1px solid var(--line); padding-top:12px; margin-top:4px;">
+            <strong style="color:var(--navy)">2. ຕັ້ງຄ່າ Groq (ສຳຮອງອັດຕະໂນມັດ)</strong>
+          </div>
+          <div class="field">
+            <label>Groq API Key</label>
+            <input id="groqKey" type="password" placeholder="gsk_...">
+          </div>
+          <div class="field">
+            <label>Groq Model (ໂມເດວສຳຮອງ)</label>
+            <input id="groqModel" value="llama-3.3-70b-versatile" placeholder="llama-3.3-70b-versatile">
+          </div>
+        </div>
+
+        <div class="actions" style="margin-top:16px">
+          <button type="button" class="btn primary" id="saveSettings">💾 ບັນທຶກຄ່າ AI</button>
+          <button type="button" class="btn" id="testGemini">ທົດສອບ Gemini</button>
+          <button type="button" class="btn" id="testGroq">ທົດສອບ Groq</button>
+        </div>
+        <div id="aiTestStatus" class="smalltext" style="margin-top:10px; font-weight:700;"></div>
+        <div class="smalltext warn-box">
+          ຄວາມປອດໄພ: ໃນເວີຊັນ HTML ດຽວ API Key ຈະຢູ່ໃນ Browser ຂອງທ່ານ. ຢ່າໃຊ້ Key ທີ່ມີສິດສຳຄັນ ຫຼື ແບ່ງປັນໄຟລ໌ນີ້ໃຫ້ຜູ້ອື່ນ. ລະບົບທີ່ໃຊ້ງານຈິງໃນຫ້ອງການຄວນໃຊ້ Backend ເພື່ອປົກປ້ອງ API Key ແລະ ຂໍ້ມູນເອກະສານ.
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>ສຳຮອງ ແລະ ກູ້ຄືນຂໍ້ມູນ</h3>
+        <p class="muted smalltext">ສຳຮອງລາຍການເອກະສານ ແລະ ໄຟລ໌ທີ່ເກັບໄວ້ໃນ Browser ເປັນ JSON. ການສຳຮອງນີ້ລວມເອກະສານແລະໄຟລ໌ທີ່ອັບໂຫຼດ.</p>
+        <div class="actions">
+          <button class="btn primary" id="backupBtn">⬇ ສຳຮອງຂໍ້ມູນ</button>
+          <button class="btn" id="restoreBtn">⬆ ກູ້ຄືນຂໍ້ມູນ</button>
+          <input type="file" id="restoreFile" accept=".json" hidden>
+          <button class="btn danger" id="deleteAll">ລົບຂໍ້ມູນທັງໝົດ</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span class="footer-title">📄 ລະບົບຈັດການເອກະສານຂາເຂົ້າ</span>
+      <span class="footer-sep">|</span>
+      <span class="footer-dev">ຂຽນ ແລະ ພັດທະນາໂດຍ <strong>ອາຈານ ບຸນແຕ່ງ ຊົ່ງຕົງມົວ</strong></span>
+      <span class="footer-sep">|</span>
+      <span class="footer-phones">
+        <a class="footer-phone-badge" href="tel:02059456999">📞 ໂທ: 02059456999</a>
+        <a class="footer-phone-badge" href="tel:02099444448">📞 02099444448</a>
+      </span>
+    </footer>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  const $ = id => document.getElementById(id);
+  const DB_NAME = 'LaoIncomingDocsDB', STORE = 'documents';
+  let selectedFile = null, docs = [], db;
+
+  // --- 1. Helpers & Formatting ---
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.style.display = 'none', 3600);
+  }
+
+  const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtDate = s => {
+    if (!s) return '—';
+    try { return new Date(s + 'T00:00:00').toLocaleDateString('lo-LA'); } catch { return s; }
+  };
+  const statusName = s => s === 'done' ? 'ສຳເລັດແລ້ວ' : s === 'review' ? 'ກຳລັງດຳເນີນ' : 'ລໍຖ້າພິຈາລະນາ';
+  const statusBadge = s => `<span class="status ${s}">${statusName(s)}</span>`;
+
+  // --- 2. IndexedDB Operations ---
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => {
+        if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'id' });
+      };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  function dbTx(mode, fn) {
+    return new Promise((res, rej) => {
+      const r = fn(db.transaction(STORE, mode).objectStore(STORE));
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+
+  const dbAll = () => dbTx('readonly', s => s.getAll());
+  const dbPut = v => dbTx('readwrite', s => s.put(v));
+  const dbDelete = id => dbTx('readwrite', s => s.delete(id));
+  const dbClear = () => dbTx('readwrite', s => s.clear());
+
+  async function refresh() {
+    docs = (await dbAll()).sort((a, b) => b.createdAt - a.createdAt);
+    render();
+  }
+
+  // --- 3. UI Rendering & Navigation ---
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    $('page-' + name).classList.add('active');
+    document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === name));
+    if (name === 'analysis') updateAnalysisSource();
+  }
+  document.querySelectorAll('.nav').forEach(n => n.onclick = () => showPage(n.dataset.page));
+
+  function render() {
+    const month = new Date().toISOString().slice(0, 7);
+    const pending = docs.filter(d => d.status !== 'done');
+
+    $('stat-total').textContent = docs.length;
+    $('stat-wait').textContent = pending.length;
+    $('stat-done').textContent = docs.filter(d => d.status === 'done').length;
+    $('stat-month').textContent = docs.filter(d => (d.createdDate || '').startsWith(month)).length;
+
+    // ໜ້າຫຼັກ: ລາຍການຫຼ້າສຸດ
+    const recent = docs.slice(0, 5);
+    $('recent').innerHTML = recent.length
+      ? recent.map(d => `
+          <div style="padding:10px 0;border-bottom:1px solid var(--line)">
+            <div class="record-title">${esc(d.subject || d.fileName || 'ບໍ່ມີຫົວຂໍ້')}</div>
+            <div class="smalltext muted">${esc(d.docNo || 'ບໍ່ມີເລກທີ')} · ${fmtDate(d.docDate)} ${statusBadge(d.status)}</div>
+          </div>`).join('')
+      : '<div class="empty">ຍັງບໍ່ມີເອກະສານ</div>';
+
+    // ໜ້າເອກະສານຂາເຂົ້າ
+    const q = ($('searchDocs')?.value || '').toLowerCase();
+    const st = $('filterStatus')?.value || '';
+    const filtered = docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary].join(' ').toLowerCase().includes(q));
+
+    $('docsTable').innerHTML = filtered.length
+      ? filtered.map(d => `
+          <tr>
+            <td><b>${esc(d.docNo || '—')}</b><br><span class="muted">${fmtDate(d.docDate)}</span></td>
+            <td>${esc(d.subject || d.fileName || '—')}<br><span class="muted">${esc(d.docType || '')}</span></td>
+            <td>${esc(d.sender || '—')}</td>
+            <td>${statusBadge(d.status)}</td>
+            <td>
+              <div class="actions">
+                <button class="btn small" onclick="editDoc('${d.id}')">ເບິ່ງ/ແກ້</button>
+                <button class="btn small" onclick="analyzeDoc('${d.id}')">AI</button>
+                <button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>
+              </div>
+            </td>
+          </tr>`).join('')
+      : '<tr><td colspan="5" class="empty">ບໍ່ພົບເອກະສານ</td></tr>';
+
+    // ໜ້າຕິດຕາມວຽກ
+    $('followTable').innerHTML = pending.length
+      ? pending.map(d => `
+          <tr>
+            <td>${esc(d.docNo || '—')}</td>
+            <td>${esc(d.subject || d.fileName || '—')}</td>
+            <td>${fmtDate(d.deadline)}</td>
+            <td>${statusBadge(d.status)}</td>
+            <td>${esc(d.comment || '—')}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="5" class="empty">ບໍ່ມີວຽກຄ້າງ</td></tr>';
+
+    // ຕົວເລືອກໜ້າ AI
+    const sel = $('analysisDoc'), prev = sel.value;
+    sel.innerHTML = docs.map(d => `<option value="${d.id}">${esc((d.docNo ? d.docNo + ' – ' : '') + (d.subject || d.fileName || 'ເອກະສານ'))}</option>`).join('');
+    if (docs.some(d => d.id === prev)) sel.value = prev;
+    updateAnalysisSource();
+  }
+
+  // --- 4. Upload, File Reading & Form Handling ---
+  function clearForm() {
+    selectedFile = null;
+    $('fileInput').value = '';
+    $('fileMeta').textContent = 'ຍັງບໍ່ໄດ້ເລືອກໄຟລ໌';
+    $('extractedText').value = '';
+    ['docNo', 'docDate', 'docSender', 'docSubject', 'docSummary', 'docDeadline', 'docComment'].forEach(id => $(id).value = '');
+    $('docType').selectedIndex = 0;
+    $('docStatus').value = 'wait';
+    $('saveBtn').dataset.edit = '';
+  }
+  $('clearBtn').onclick = clearForm;
+
+  function handleFileSelect(file) {
+    selectedFile = file || null;
+    if (!selectedFile) return;
+    $('fileMeta').textContent = `${selectedFile.name} · ${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`;
+    if (!$('docSubject').value) $('docSubject').value = selectedFile.name.replace(/\.[^.]+$/, '');
+    // ເມື່ອເອກະສານເຂົ້າມາປຶບ ໃຫ້ລະບົບອ່ານ ແລະ ຮ່າງຄຳເຫັນສະເໜີຄະນະນຳພະແນກທັນທີ
+    readSelected();
+  }
+  $('fileInput').onchange = () => handleFileSelect($('fileInput').files[0]);
+
+  const uploadZone = document.querySelector('.upload');
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.background = '#eaf3ff'; });
+  uploadZone.addEventListener('dragleave', () => uploadZone.style.background = '#f8fbff');
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.style.background = '#f8fbff';
+    handleFileSelect(e.dataTransfer.files[0]);
+  });
+
+  async function readSelected() {
+    if (!selectedFile) return toast('ກະລຸນາເລືອກໄຟລ໌ກ່ອນ');
+    $('progressBar').style.background = 'var(--blue)';
+    $('progressBar').style.width = '10%';
+    $('progressText').textContent = 'ກຳລັງອ່ານໄຟລ໌...';
+
+    try {
+      let text = '';
+      const name = selectedFile.name.toLowerCase();
+
+      const s = getSettings();
+      const isPdf = selectedFile.type === 'application/pdf' || name.endsWith('.pdf');
+      const isImg = selectedFile.type.startsWith('image/');
+
+      // ຖ້າມີ Gemini API Key ແລະ ໄຟລ໌ບໍ່ເກີນ 15MB ໃຫ້ Gemini Vision ອ່ານພາສາລາວໂດຍກົງ (ແມ່ນຍຳກວ່າ OCR ຫຼາຍເທົ່າ)
+      if ((isPdf || isImg) && s.geminiKey && selectedFile.size <= 15 * 1024 * 1024) {
+        $('progressBar').style.width = '45%';
+        $('progressText').textContent = '👁️ ກຳລັງໃຫ້ Gemini AI ອ່ານຕົວໜັງສືພາສາລາວຈາກໄຟລ໌ໂດຍກົງ...';
+        try {
+          const base64 = await blobToBase64(selectedFile);
+          const mimeType = isPdf ? 'application/pdf' : (selectedFile.type || 'image/jpeg');
+          const model = (s.geminiModel && !s.geminiModel.includes('3.8')) ? s.geminiModel : 'gemini-2.5-flash';
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`;
+          const res = await fetchWithTimeout(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                role: 'user',
+                parts: [
+                  { text: 'ຈົ່ງຖອດຂໍ້ຄວາມທັງໝົດໃນເອກະສານລາຊະການພາສາລາວສະບັບນີ້ອອກມາໃຫ້ຄົບຖ້ວນ ແລະ ຖືກຕ້ອງຕາມຕົ້ນສະບັບ 100% (ຮັກສາເລກທີ, ວັນທີ, ພາກສ່ວນສົ່ງ, ຫົວຂໍ້ ແລະ ເນື້ອໃນໃຫ້ຊັດເຈນ ໂດຍບໍ່ຕ້ອງແປ ຫຼື ຕື່ມຄຳອະທິບາຍອື່ນ).' },
+                  { inline_data: { mime_type: mimeType, data: base64 } }
+                ]
+              }],
+              generationConfig: { temperature: 0.1 }
+            })
+          }, 35000);
+          if (res.ok) {
+            const data = await res.json();
+            text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          }
+        } catch (visionErr) {
+          console.warn('Gemini Vision fallback to local reader:', visionErr);
+        }
+      }
+
+      // ຖ້າຍັງບໍ່ໄດ້ຂໍ້ຄວາມ (ເຊັ່ນ ບໍ່ໄດ້ໃສ່ Gemini Key) ໃຫ້ໃຊ້ລະບົບອ່ານໃນເຄື່ອງສຳຮອງ
+      if (!text.trim()) {
+        if (isPdf) {
+          const data = await selectedFile.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data }).promise;
+          const parts = [];
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            parts.push(content.items.map(x => x.str).join(' '));
+            $('progressBar').style.width = Math.round((i / pdf.numPages) * 40) + '%';
+            $('progressText').textContent = `ກຳລັງກວດຂໍ້ຄວາມ PDF ໜ້າ ${i}/${pdf.numPages}...`;
+          }
+          text = parts.join('\n\n');
+
+          if (!text.trim()) {
+            $('progressText').textContent = 'ກຳລັງສະແກນ OCR ພາສາລາວ...';
+            const worker = await Tesseract.createWorker('lao+eng');
+            const ocrParts = [];
+            try {
+              for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const viewport = page.getViewport({ scale: 2.0 });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                const result = await worker.recognize(canvas);
+                ocrParts.push(result.data.text);
+                $('progressBar').style.width = (40 + Math.round((i / pdf.numPages) * 55)) + '%';
+              }
+            } finally {
+              await worker.terminate();
+            }
+            text = ocrParts.join('\n\n');
+          }
+        } else if (name.endsWith('.docx')) {
+          const result = await mammoth.extractRawText({ arrayBuffer: await selectedFile.arrayBuffer() });
+          text = result.value;
+        } else if (isImg) {
+          $('progressText').textContent = 'ກຳລັງ OCR ຮູບພາບ...';
+          const worker = await Tesseract.createWorker('lao+eng');
+          try {
+            const result = await worker.recognize(selectedFile);
+            text = result.data.text;
+          } finally {
+            await worker.terminate();
+          }
+        } else {
+          text = await selectedFile.text();
+        }
+      }
+
+      text = sanitizeLaoText(text);
+      $('extractedText').value = text;
+      $('progressBar').style.width = '100%';
+      $('progressBar').style.background = text.trim() ? 'var(--green)' : 'var(--red)';
+      $('progressText').textContent = text.trim()
+        ? '✅ ອ່ານເນື້ອໃນສຳເລັດ'
+        : '⚠️ ບໍ່ພົບຂໍ້ຄວາມໃນໄຟລ໌ ກະລຸນາພິມຂໍ້ຄວາມໃສ່ຫ້ອງດ້ານລຸ່ມເອງ';
+
+      if (text.trim()) {
+        autoFill(text);
+        await aiDraftLeadershipOpinion(text);
+      }
+    } catch (e) {
+      console.error(e);
+      $('progressBar').style.background = 'var(--red)';
+      $('progressText').textContent = '❌ ອ່ານບໍ່ສຳເລັດ: ' + e.message;
+      toast('ອ່ານໄຟລ໌ບໍ່ສຳເລັດ');
+    }
+  }
+
+  // ຟັງຊັນ AI ວິເຄາະ ແລະ ຂຽນເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກອັດຕະໂນມັດ
+  async function aiDraftLeadershipOpinion(text) {
+    const cleanText = (text || '').trim();
+    if (!cleanText) return toast('ບໍ່ມີເນື້ອໃນເອກະສານໃຫ້ AI ວິເຄາະ');
+
+    const s = getSettings();
+    const buildFallbackDraft = () => [
+      `ຮຽນ: ທ່ານ ຫົວໜ້າພະແນກ (ຄະນະນຳພະແນກ) ທີ່ເຄົາລົບ.`,
+      `ອີງຕາມ: ${$('docType').value || 'ເອກະສານ'} ເລກທີ ${$('docNo').value || '...'} ລົງວັນທີ ${fmtDate($('docDate').value)} ຂອງ ${$('docSender').value || 'ພາກສ່ວນທີ່ກ່ຽວຂ້ອງ'} ເລື່ອງ “${$('docSubject').value || '...'}”.`,
+      `ເນື້ອໃນໂດຍຫຍໍ້: ${($('docSummary').value || cleanText.slice(0, 250)).replace(/\n+/g, ' ')}`,
+      `ຂໍ້ສະເໜີ: ຫ້ອງການພະແນກ ຂໍຮຽນສະເໜີມາຍັງຄະນະນຳພະແນກ ພິຈາລະນາໃຫ້ທິດຊີ້ນຳ ແລະ ມອບໝາຍໃຫ້ຂະແໜງການທີ່ກ່ຽວຂ້ອງ ຄົ້ນຄວ້າຈັດຕັ້ງປະຕິບັດຕາມເນື້ອໃນເອກະສານດັ່ງກ່າວ.`,
+      `ຈຶ່ງຮຽນສະເໜີມາເພື່ອພິຈາລະນາ ແລະ ໃຫ້ທິດຊີ້ນຳດ້ວຍ.`
+    ].join('\n');
+
+    if (!s.geminiKey && !s.groqKey) {
+      $('docComment').value = buildFallbackDraft();
+      $('progressText').textContent = '✅ ອ່ານໄຟລ໌ ແລະ ຮ່າງຄຳເຫັນພື້ນຖານສຳເລັດ (ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ API Key)';
+      return;
+    }
+
+    $('progressText').textContent = '🤖 AI ກຳລັງອ່ານ ແລະ ຂຽນເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກ...';
+    $('docComment').value = '⏳ AI ກຳລັງວິເຄາະເອກະສານ ແລະ ຮ່າງເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກ...';
+
+    const prompt = `ຈາກເນື້ອໃນເອກະສານຂາເຂົ້ານີ້ ໃຫ້ສະກັດຂໍ້ມູນ ແລະ ຂຽນເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກ ເພື່ອຊີ້ນຳການຈັດຕັ້ງປະຕິບັດ ໂດຍຕອບກັບເປັນ JSON ຢ່າງດຽວຕາມໂຄງສ້າງນີ້:
+{
+  "docNo": "ເລກທີໜັງສື (ຖ້າບໍ່ມີໃຫ້ວ່າງ)",
+  "docDate": "ວັນທີໜັງສືຮູບແບບ YYYY-MM-DD (ຖ້າບໍ່ມີໃຫ້ວ່າງ)",
+  "docType": "ເລືອກ 1 ຢ່າງຈາກ: ໜັງສືເຊີນ, ໜັງສືສະເໜີ, ໜັງສືແຈ້ງການ, ໜັງສືສັ່ງການ, ບົດລາຍງານ, ແຜນການ, ອື່ນໆ",
+  "sender": "ຊື່ພາກສ່ວນ/ກະຊວງ/ພະແນກຜູ້ສົ່ງ",
+  "subject": "ຫົວຂໍ້ເລື່ອງຂອງເອກະສານ",
+  "summary": "ສະຫຼຸບສາລະສຳຄັນຂອງເອກະສານໃຫ້ກະທັດຮັດ ຊັດເຈນ",
+  "deadline": "ກຳນົດເວລາຮູບແບບ YYYY-MM-DD (ຖ້າບໍ່ມີໃຫ້ວ່າງ)",
+  "leadershipDraft": "ຂຽນບົດສະເໜີຂໍຄຳເຫັນນຳຄະນະນຳພະແນກ ຕາມແບບແຜນລັດຖະການລາວ ປະກອບດ້ວຍ: 1) ຮຽນ ຄະນະນຳພະແນກ ທີ່ເຄົາລົບ 2) ອີງຕາມໜັງສືສະບັບດັ່ງກ່າວ 3) ສະຫຼຸບຈຸດປະສົງສຳຄັນ ແລະ 4) ຂໍ້ສະເໜີໃຫ້ຄະນະນຳພະແນກພິຈາລະນາຊີ້ນຳ ຫຼື ມອບໝາຍໃຫ້ຂະແໜງການທີ່ກ່ຽວຂ້ອງຈັດຕັ້ງປະຕິບັດ (ລະບຸວັນເວລາ ຫຼື ໜ້າວຽກສະເພາະໃຫ້ສອດຄ່ອງກັບເນື້ອໃນເອກະສານ)"
+}`;
+
+    try {
+      const res = await callAI(prompt, cleanText);
+      const raw = res.text.replace(/```json|```/gi, '').trim();
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('AI ບໍ່ໄດ້ສົ່ງຂໍ້ມູນຕາມຮູບແບບ');
+
+      const info = JSON.parse(jsonMatch[0]);
+      if (info.docNo) $('docNo').value = info.docNo;
+      if (info.docDate && /^\d{4}-\d{2}-\d{2}$/.test(info.docDate)) $('docDate').value = info.docDate;
+      if (info.docType) {
+        const opt = Array.from($('docType').options).find(o => o.value === info.docType);
+        if (opt) $('docType').value = info.docType;
+      }
+      if (info.sender) $('docSender').value = info.sender;
+      if (info.subject) $('docSubject').value = info.subject;
+      if (info.summary) $('docSummary').value = info.summary;
+      if (info.deadline && /^\d{4}-\d{2}-\d{2}$/.test(info.deadline)) $('docDeadline').value = info.deadline;
+      $('docComment').value = info.leadershipDraft || buildFallbackDraft();
+
+      $('progressText').textContent = `✅ ສຳເລັດ! AI (${res.provider}) ໄດ້ອ່ານ ແລະ ຮ່າງເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກແລ້ວ`;
+      toast('AI ຮ່າງເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກສຳເລັດ');
+    } catch (err) {
+      console.error(err);
+      $('docComment').value = buildFallbackDraft();
+      $('progressText').textContent = '⚠️ AI ຂັດຂ້ອງ (' + err.message + ') — ລະບົບໄດ້ສ້າງຮ່າງພື້ນຖານໃຫ້ແທນ';
+      toast('ສ້າງຮ່າງຄຳເຫັນພື້ນຖານແລ້ວ');
+    }
+  }
+
+  $('reDraftAiBtn').onclick = () => aiDraftLeadershipOpinion($('extractedText').value);
+  $('copyCommentBtn').onclick = async () => {
+    const val = $('docComment').value.trim();
+    if (!val) return toast('ຍັງບໍ່ມີເນື້ອໃນໃຫ້ຄັດລອກ');
+    await navigator.clipboard.writeText(val);
+    toast('📋 ຄັດລອກເນື້ອໃນຂໍຄຳເຫັນແລ້ວ');
+  };
+
+  function autoFill(t) {
+    const lines = t.split(/\n/).map(x => x.trim()).filter(Boolean);
+    const no = t.match(/(?:ເລກທີ|ສະບັບເລກທີ)\s*[:：]?\s*([0-9ລາວ\d]+[\wກ-ຮ\/.-]*)/);
+    if (no && !$('docNo').value) $('docNo').value = no[1];
+
+    const months = { 'ມັງກອນ': 1, 'ກຸມພາ': 2, 'ມີນາ': 3, 'ເມສາ': 4, 'ພຶດສະພາ': 5, 'ມິຖຸນາ': 6, 'ກໍລະກົດ': 7, 'ສິງຫາ': 8, 'ກັນຍາ': 9, 'ຕຸລາ': 10, 'ພະຈິກ': 11, 'ທັນວາ': 12 };
+    const date = t.match(/(?:ວັນທີ|ລົງວັນທີ)\s*[:：]?\s*(\d{1,2})\s*(ມັງກອນ|ກຸມພາ|ມີນາ|ເມສາ|ພຶດສະພາ|ມິຖຸນາ|ກໍລະກົດ|ສິງຫາ|ກັນຍາ|ຕຸລາ|ພະຈິກ|ທັນວາ)\s*(\d{4})/);
+    if (date && !$('docDate').value) {
+      $('docDate').value = `${date[3]}-${String(months[date[2]]).padStart(2, '0')}-${String(date[1]).padStart(2, '0')}`;
+    }
+
+    if (!$('docSubject').value) {
+      const s = lines.find(x => x.startsWith('ເລື່ອງ') || x.startsWith('ຫົວຂໍ້'));
+      if (s) $('docSubject').value = s.replace(/^(ເລື່ອງ|ຫົວຂໍ້)\s*[:：-]?\s*/, '');
+    }
+    if (!$('docSummary').value) $('docSummary').value = lines.slice(0, 10).join('\n');
+  }
+
+  $('saveBtn').onclick = async () => {
+    const subject = $('docSubject').value.trim();
+    if (!subject) return toast('ກະລຸນາປ້ອນເລື່ອງເອກະສານ');
+
+    const id = $('saveBtn').dataset.edit || crypto.randomUUID();
+    const old = docs.find(d => d.id === id) || {};
+    const record = {
+      ...old,
+      id,
+      docNo: $('docNo').value.trim(),
+      docDate: $('docDate').value,
+      docType: $('docType').value,
+      sender: $('docSender').value.trim(),
+      subject,
+      summary: $('docSummary').value.trim(),
+      deadline: $('docDeadline').value,
+      status: $('docStatus').value,
+      comment: $('docComment').value.trim(),
+      text: $('extractedText').value,
+      fileName: selectedFile?.name || old.fileName || '',
+      fileBlob: selectedFile || old.fileBlob || null,
+      createdAt: old.createdAt || Date.now(),
+      createdDate: old.createdDate || new Date().toISOString().slice(0, 10),
+      updatedAt: Date.now()
+    };
+
+    try {
+      await dbPut(record);
+      await refresh();
+      clearForm();
+      toast('ບັນທຶກເອກະສານສຳເລັດ');
+      showPage('documents');
+    } catch (e) {
+      toast('ບັນທຶກບໍ່ສຳເລັດ: ' + e.message);
+    }
+  };
+
+  window.editDoc = id => {
+    const d = docs.find(x => x.id === id);
+    if (!d) return;
+    showPage('upload');
+    $('saveBtn').dataset.edit = id;
+    selectedFile = null;
+    $('fileMeta').textContent = d.fileName || 'ໄຟລ໌ທີ່ເກັບໄວ້';
+    $('extractedText').value = d.text || '';
+    $('docNo').value = d.docNo || '';
+    $('docDate').value = d.docDate || '';
+    $('docType').value = d.docType || 'ອື່ນໆ';
+    $('docSender').value = d.sender || '';
+    $('docSubject').value = d.subject || '';
+    $('docSummary').value = d.summary || '';
+    $('docDeadline').value = d.deadline || '';
+    $('docStatus').value = d.status || 'wait';
+    $('docComment').value = d.comment || '';
+  };
+
+  window.removeDoc = async id => {
+    if (!confirm('ຢືນຢັນລົບເອກະສານນີ້?')) return;
+    await dbDelete(id);
+    await refresh();
+    toast('ລົບເອກະສານແລ້ວ');
+  };
+
+  window.analyzeDoc = id => {
+    showPage('analysis');
+    $('analysisDoc').value = id;
+    updateAnalysisSource();
+  };
+
+  $('searchDocs').oninput = render;
+  $('filterStatus').onchange = render;
+
+  // --- 5. AI & Local Analysis ---
+  const currentAnalysisDoc = () => docs.find(d => d.id === $('analysisDoc').value);
+
+  function updateAnalysisSource() {
+    const d = currentAnalysisDoc();
+    $('analysisSource').textContent = d
+      ? (d.text || d.summary || 'ບໍ່ມີເນື້ອໃນທີ່ອ່ານໄດ້. ກັບໄປໜ້າຮັບເອກະສານ ແລະ ອ່ານໄຟລ໌ກ່ອນ.')
+      : 'ເລືອກເອກະສານເພື່ອສະແດງເນື້ອໃນ';
+  }
+  $('analysisDoc').onchange = updateAnalysisSource;
+
+  $('localAnalyze').onclick = () => {
+    const d = currentAnalysisDoc();
+    if (!d) return toast('ກະລຸນາເລືອກເອກະສານ');
+    const text = (d.text || d.summary || '').trim();
+    if (!text) {
+      $('analysisResult').textContent = 'ເອກະສານນີ້ຍັງບໍ່ມີເນື້ອໃນ. ກະລຸນາອ່ານ PDF/Word ຫຼື ປ້ອນຂໍ້ຄວາມກ່ອນ.';
+      return;
+    }
+    const sents = text.replace(/\n+/g, ' ').split(/(?<=[.!?。])\s+/).filter(Boolean);
+    $('analysisResult').textContent = [
+      `ຂໍ້ມູນເອກະສານ`,
+      `ເລກທີ: ${d.docNo || 'ບໍ່ລະບຸ'}`,
+      `ວັນທີ: ${d.docDate || 'ບໍ່ລະບຸ'}`,
+      `ຜູ້ສົ່ງ: ${d.sender || 'ບໍ່ລະບຸ'}`,
+      `ເລື່ອງ: ${d.subject || 'ບໍ່ລະບຸ'}\n`,
+      `ສະຫຼຸບຈາກຂໍ້ຄວາມຕົ້ນສະບັບ:\n${sents.slice(0, 8).join('\n')}\n`,
+      `ຂໍ້ຄວນກວດສອບ:`,
+      `- ກວດຢືນຢັນເລກທີ ແລະ ວັນທີໃນເອກະສານຕົ້ນສະບັບ.`,
+      `- ກວດກຳນົດເວລາ, ງົບປະມານ ຫຼື ຂໍ້ຜູກພັນ (ຖ້າມີ).`,
+      `- ສະເໜີຜູ້ບໍລິຫານເພື່ອພິຈາລະນາຕາມອຳນາດ.`
+    ].join('\n');
+  };
+
+  $('draftBtn').onclick = () => {
+    const d = currentAnalysisDoc();
+    if (!d) return toast('ກະລຸນາເລືອກເອກະສານ');
+    $('analysisResult').textContent = [
+      `ຮ່າງຄຳເຫັນສະເໜີຫົວໜ້າ/ຮອງພະແນກ\n`,
+      `ອີງຕາມໜັງສື ${d.docNo || 'ບໍ່ລະບຸ'} ລົງວັນທີ ${d.docDate || 'ບໍ່ລະບຸ'} ເລື່ອງ “${d.subject || 'ບໍ່ລະບຸ'}” ຂໍສະເໜີໃຫ້ພິຈາລະນາ:\n`,
+      `1. ມອບໝາຍໃຫ້ພາກສ່ວນທີ່ກ່ຽວຂ້ອງກວດສອບເນື້ອໃນ ແລະ ຂໍ້ກຳນົດ.`,
+      `2. ປະສານງານກັບພາກສ່ວນຜູ້ສົ່ງ ຫາກມີຂໍ້ມູນທີ່ຕ້ອງຊີ້ແຈງ.`,
+      `3. ດຳເນີນການຕາມລະບຽບ ແລະ ລາຍງານຜົນຕໍ່ຜູ້ບໍລິຫານ.\n`,
+      `ຈຶ່ງຮຽນມາເພື່ອພິຈາລະນາ.`
+    ].join('\n');
+  };
+
+  const SYSTEM_PROMPT = 'ທ່ານເປັນຜູ້ຊ່ວຍວິເຄາະເອກະສານລາຊະການພາສາລາວ. ກົດເຫຼັກ: ຕ້ອງໃຊ້ຕົວອັກສອນລາວ (Lao Script) 100% ເທົ່ານັ້ນ ຫ້າມໃຊ້ຕົວອັກສອນໄທ (ເຊັ່ນ ให้, ที่, และ, ของ) ຫຼື ພາສາຫວຽດນາມ (ເຊັ່ນ đúng) ປົນເຂົ້າມາເດັດຂາດ. ຖ້າຂໍ້ຄວາມຕົ້ນສະບັບມີຄຳຜິດຈາກການສະແກນ ໃຫ້ກວດແກ້ການສະກົດຄຳ ແລະ ການຍະຫວ່າງພາສາລາວໃຫ້ຖືກຕ້ອງ. ຢ່າສ້າງຂໍ້ມູນທີ່ບໍ່ມີໃນເອກະສານ.';
+
+  // ຟັງຊັນກັ່ນຕອງ ແລະ ແປງຕົວອັກສອນໄທທີ່ຫຼົງປົນເຂົ້າມາໃຫ້ເປັນຕົວອັກສອນລາວ 100%
+  function sanitizeLaoText(str = '') {
+    if (!str) return '';
+    let out = String(str)
+      .replace(/อย/g, 'ຢ')
+      .replace(/ให้/g, 'ໃຫ້')
+      .replace(/และ/g, 'ແລະ')
+      .replace(/ที่/g, 'ທີ່')
+      .replace(/ของ/g, 'ຂອງ')
+      .replace(/ใน/g, 'ໃນ')
+      .replace(/ได้/g, 'ໄດ້')
+      .replace(/เพื่อ/g, 'ເພື່ອ')
+      .replace(/โดย/g, 'ໂດຍ')
+      .replace(/หรือ/g, 'ຫຼື')
+      .replace(/ไม่/g, 'ບໍ່')
+      .replace(/เรื่อง/g, 'ເລື່ອງ')
+      .replace(/เรียน/g, 'ຮຽນ')
+      .replace(/เสนอ/g, 'ສະເໜີ');
+
+    const thaiToLao = {
+      'ก':'ກ','ข':'ຂ','ฃ':'ຂ','ค':'ຄ','ฅ':'ຄ','ฆ':'ຄ','ง':'ງ','จ':'ຈ','ฉ':'ສ','ช':'ຊ','ซ':'ຊ','ฌ':'ຊ','ญ':'ຍ',
+      'ฎ':'ດ','ฏ':'ຕ','ฐ':'ຖ','ฑ':'ທ','ฒ':'ທ','ณ':'ນ','ด':'ດ','ต':'ຕ','ถ':'ຖ','ท':'ທ','ธ':'ທ','น':'ນ',
+      'บ':'ບ','ป':'ປ','ผ':'ຜ','ฝ':'ຝ','พ':'ພ','ฟ':'ຟ','ภ':'ພ','ม':'ມ','ย':'ຍ','ร':'ຣ','ฤ':'ລຶ','ล':'ລ','ฦ':'ລື',
+      'ว':'ວ','ศ':'ສ','ษ':'ສ','ส':'ສ','ห':'ຫ','ฬ':'ລ','อ':'ອ','ฮ':'ຮ','ฯ':'ຯ','ะ':'ະ','ั':'ັ','า':'າ','ำ':'ຳ',
+      'ิ':'ິ','ี':'ີ','ึ':'ຶ','ื':'ື','ุ':'ຸ','ู':'ູ','เ':'ເ','แ':'ແ','โ':'ໂ','ใ':'ໃ','ไ':'ໄ','ๅ':'າ','ๆ':'ໆ',
+      '็':'ັ','่':'່','้':'້','๊':'໊','๋':'໋','์':'໌','ํ':'ໍ'
+    };
+    return out.replace(/[\u0E01-\u0E4E]/g, ch => thaiToLao[ch] || '');
+  }
+  const getSettings = () => JSON.parse(localStorage.getItem('docAISettings') || '{}');
+
+  function applyGeminiModelOption(modelName) {
+    const sel = $('geminiModel');
+    if (!sel || !modelName) return;
+    if (!Array.from(sel.options).some(o => o.value === modelName)) {
+      const opt = document.createElement('option');
+      opt.value = modelName;
+      opt.textContent = `${modelName} (ໂມເດວທີ່ໃຊ້ໄດ້)`;
+      sel.appendChild(opt);
+    }
+    sel.value = modelName;
+  }
+
+  function loadSettings() {
+    const s = getSettings();
+    $('primaryProvider').value = s.primaryProvider || 'gemini';
+    $('enableFallback').value = s.enableFallback !== false ? 'true' : 'false';
+    $('geminiKey').value = s.geminiKey || '';
+    const savedGemini = (!s.geminiModel || s.geminiModel.includes('3.8')) ? 'gemini-2.5-flash' : s.geminiModel;
+    applyGeminiModelOption(savedGemini);
+    $('groqKey').value = s.groqKey || '';
+    $('groqModel').value = (!s.groqModel || s.groqModel === 'llama-3.1-8b-instant') ? 'llama-3.3-70b-versatile' : s.groqModel;
+    if (s.geminiModel !== savedGemini || s.groqModel !== $('groqModel').value) {
+      localStorage.setItem('docAISettings', JSON.stringify({ ...s, geminiModel: savedGemini, groqModel: $('groqModel').value }));
+    }
+  }
+
+  $('saveSettings').onclick = () => {
+    const s = {
+      primaryProvider: $('primaryProvider').value,
+      enableFallback: $('enableFallback').value === 'true',
+      geminiKey: $('geminiKey').value.trim(),
+      geminiModel: $('geminiModel').value.trim() || 'gemini-2.5-flash',
+      groqKey: $('groqKey').value.trim(),
+      groqModel: $('groqModel').value.trim() || 'llama-3.3-70b-versatile'
+    };
+    localStorage.setItem('docAISettings', JSON.stringify(s));
+    toast('ບັນທຶກຄ່າ AI ແລ້ວ');
+  };
+
+  // ຟັງຊັນເຊື່ອມຕໍ່ພ້ອມຕັດເວລາອັດຕະໂນມັດ (Timeout) ບໍ່ໃຫ້ຄ້າງດົນ
+  async function fetchWithTimeout(url, options, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // ດຶງລາຍຊື່ Model ຂອງ Gemini ໂດຍຈັດລຽງໂຕທີ່ໄວທີ່ສຸດ (lite / flash) ຂຶ້ນກ່ອນ
+  async function getAlternateGeminiModels(apiKey, excludeModel) {
+    try {
+      const res = await fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+        {},
+        4000
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      const valid = (data.models || [])
+        .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map(m => m.name.replace(/^models\//, ''))
+        .filter(name =>
+          name.includes('gemini') &&
+          !name.includes('embedding') &&
+          !name.includes('vision') &&
+          !name.includes('image') &&
+          !name.includes('tts') &&
+          !name.includes('1.0') &&
+          !name.includes('1.5') &&
+          name !== excludeModel
+        );
+      return valid.sort((a, b) => {
+        const rank = m => (m.includes('lite') ? 0 : m.includes('flash') ? 1 : 2);
+        return rank(a) - rank(b);
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  // ເຊື່ອມຕໍ່ Google Gemini ແບບຄວາມໄວສູງ (ຈື່ Model ທີ່ໃຊ້ໄດ້ທັນທີ ບໍ່ວົນລໍຖ້າຊ້ຳ)
+  async function fetchGemini(prompt, source, s) {
+    if (!s.geminiKey) throw new Error('ຍັງບໍ່ໄດ້ປ້ອນ Gemini API Key');
+    const model = (!s.geminiModel || s.geminiModel.includes('3.8')) ? 'gemini-2.5-flash' : s.geminiModel;
+    const timeoutMs = source ? 35000 : 10000;
+    const fullText = source ? `${prompt}\n\nເນື້ອໃນເອກະສານ:\n${source.slice(0, 16000)}` : prompt;
+
+    const callModel = async (m) => {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`;
+        return await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ role: 'user', parts: [{ text: fullText }] }],
+            generationConfig: { temperature: 0.2 }
+          })
+        }, timeoutMs);
+      } catch {
+        return null; // ກໍລະນີ Timeout ໃຫ້ຂ້າມໄປໂຕຖັດໄປທັນທີ
+      }
+    };
+
+    let response = await callModel(model);
+
+    // ຖ້າ Model ຫຼັກຊ້າ (Timeout) ຫຼື ຕິດ 503/404 ໃຫ້ສະຫຼັບໄປ Model ທີ່ໄວທີ່ສຸດທັນທີໂດຍບໍ່ລໍຖ້າ
+    if (!response || response.status === 503 || response.status === 404) {
+      const alts = await getAlternateGeminiModels(s.geminiKey, model);
+      for (const altModel of alts.slice(0, 2)) {
+        const altRes = await callModel(altModel);
+        if (altRes && altRes.ok) {
+          response = altRes;
+          // ບັນທຶກ Model ທີ່ໃຊ້ໄດ້ໄວ້ນີ້ ເພື່ອໃຫ້ຄັ້ງຕໍ່ໄປເຊື່ອມຕໍ່ໄດ້ທັນທີໃນ 1 ວິນາທີ
+          applyGeminiModelOption(altModel);
+          const saved = getSettings();
+          if (saved.geminiKey) {
+            saved.geminiModel = altModel;
+            localStorage.setItem('docAISettings', JSON.stringify(saved));
+          }
+          break;
+        }
+      }
+    }
+
+    if (!response) {
+      throw new Error('Gemini ຕອບສະໜອງຊ້າເກີນກຳນົດ — ລະບົບຈະສະຫຼັບໄປ Groq ອັດຕະໂນມັດ');
+    }
+
+    if (!response.ok) {
+      if (response.status === 503) {
+        throw new Error('Gemini ກຳລັງມີຜູ້ໃຊ້ງານໜາແໜ້ນຊົ່ວຄາວ (503) — ລະບົບຈະສະຫຼັບໄປ Groq ອັດຕະໂນມັດ');
+      }
+      const errText = await response.text();
+      throw new Error(`Gemini Error (${response.status}): ${errText.slice(0, 220)}`);
+    }
+
+    const data = await response.json();
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!reply) throw new Error('Gemini ບໍ່ໄດ້ສົ່ງຄຳຕອບກັບມາ');
+    return reply;
+  }
+
+  // ດຶງລາຍຊື່ Model ທີ່ Groq ອະນຸຍາດໃຫ້ບັນຊີນີ້ໃຊ້ງານ
+  async function getAvailableGroqModel(apiKey) {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { 'Authorization': 'Bearer ' + apiKey }
+    });
+    if (!res.ok) return null;
+    const list = await res.json();
+    const models = (list.data || []).map(m => m.id).filter(id =>
+      !id.includes('whisper') && !id.includes('guard') && !id.includes('tts') && !id.includes('distil')
+    );
+    return models.find(id => id.includes('70b')) || models.find(id => id.includes('llama')) || models[0] || null;
+  }
+
+  // ເຊື່ອມຕໍ່ Groq ໂດຍກົງ (ຖ້າຊື່ Model ບໍ່ຖືກ ຈະຄົ້ນຫາ Model ທີ່ໃຊ້ໄດ້ໃຫ້ອັດຕະໂນມັດ)
+  async function fetchGroq(prompt, source, s) {
+    if (!s.groqKey) throw new Error('ຍັງບໍ່ໄດ້ປ້ອນ Groq API Key');
+    let model = s.groqModel || 'llama-3.1-8b-instant';
+    const fullText = source ? `${prompt}\n\nເນື້ອໃນເອກະສານ:\n${source.slice(0, 28000)}` : prompt;
+
+    const sendReq = async (modelName) => fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + s.groqKey
+      },
+      body: JSON.stringify({
+        model: modelName,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: fullText }
+        ]
+      })
+    });
+
+    let response = await sendReq(model);
+
+    // ຖ້າ Model ບໍ່ມີໃນບັນຊີ (404) ໃຫ້ດຶງລາຍຊື່ Model ຈາກ Groq ແລ້ວລອງໃໝ່ທັນທີ
+    if (response.status === 404) {
+      const autoModel = await getAvailableGroqModel(s.groqKey);
+      if (autoModel && autoModel !== model) {
+        model = autoModel;
+        if ($('groqModel')) $('groqModel').value = autoModel;
+        const saved = getSettings();
+        if (saved.groqKey) {
+          saved.groqModel = autoModel;
+          localStorage.setItem('docAISettings', JSON.stringify(saved));
+        }
+        response = await sendReq(model);
+      }
+    }
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Groq Error (${response.status}): ${errText.slice(0, 220)}`);
+    }
+    const data = await response.json();
+    const reply = data.choices?.[0]?.message?.content;
+    if (!reply) throw new Error('Groq ບໍ່ໄດ້ສົ່ງຄຳຕອບກັບມາ');
+    return reply;
+  }
+
+  // ຟັງຊັນ callAI ພ້ອມລະບົບສະຫຼັບອັດຕະໂນມັດ (Auto Fallback)
+  async function callAI(prompt, source) {
+    const s = getSettings();
+    const primary = s.primaryProvider || 'gemini';
+    const secondary = primary === 'gemini' ? 'groq' : 'gemini';
+    const runProvider = p => p === 'gemini' ? fetchGemini(prompt, source, s) : fetchGroq(prompt, source, s);
+
+    try {
+      const result = sanitizeLaoText(await runProvider(primary));
+      return { text: result, provider: primary === 'gemini' ? 'Google Gemini' : 'Groq AI', isFallback: false };
+    } catch (primaryErr) {
+      if (s.enableFallback === false) throw primaryErr;
+      try {
+        const fallbackResult = sanitizeLaoText(await runProvider(secondary));
+        return {
+          text: fallbackResult,
+          provider: secondary === 'gemini' ? 'Google Gemini' : 'Groq AI',
+          isFallback: true,
+          primaryError: primaryErr.message
+        };
+      } catch (secondaryErr) {
+        throw new Error(`ລະບົບຫຼັກ ແລະ ສຳຮອງຂັດຂ້ອງທັງຄູ່:\n- ຫຼັກ (${primary}): ${primaryErr.message}\n- ສຳຮອງ (${secondary}): ${secondaryErr.message}`);
+      }
+    }
+  }
+
+  $('aiAnalyze').onclick = async () => {
+    const d = currentAnalysisDoc();
+    if (!d) return toast('ກະລຸນາເລືອກເອກະສານ');
+    if (!d.text) return toast('ເອກະສານບໍ່ມີຂໍ້ຄວາມ. ກະລຸນາອ່ານໄຟລ໌ກ່ອນ');
+
+    $('analysisResult').textContent = 'AI ກຳລັງວິເຄາະ...';
+    const prompt = 'ກະລຸນາວິເຄາະເອກະສານນີ້: 1) ຂໍ້ມູນສຳຄັນ 2) ສະຫຼຸບ 3) ວຽກທີ່ຕ້ອງດຳເນີນ 4) ກຳນົດເວລາ 5) ຂໍ້ຄວນກວດສອບ 6) ຮ່າງຄຳເຫັນສະເໜີຜູ້ບໍລິຫານ. ໃຊ້ພາສາລາວທາງການ.';
+    try {
+      const res = await callAI(prompt, d.text);
+      const badge = res.isFallback
+        ? `[ສະຫຼັບໃຊ້ ${res.provider} ອັດຕະໂນມັດ ເນື່ອງຈາກລະບົບຫຼັກຂັດຂ້ອງ]\n\n`
+        : `[ວິເຄາະໂດຍ: ${res.provider}]\n\n`;
+      $('analysisResult').textContent = badge + res.text;
+    } catch (e) {
+      $('analysisResult').textContent = `ວິເຄາະບໍ່ສຳເລັດ:\n${e.message}\n\nກະລຸນາກວດສອບ API Key ໃນໜ້າຕັ້ງຄ່າ AI.`;
+    }
+  };
+
+  function showTestStatus(msg, isOk) {
+    toast(msg);
+    const box = $('aiTestStatus');
+    if (box) {
+      box.textContent = msg;
+      box.style.color = isOk === null ? 'var(--blue)' : isOk ? 'var(--green)' : 'var(--red)';
+    }
+  }
+
+  if ($('testGemini')) {
+    $('testGemini').onclick = async () => {
+      showTestStatus('⏳ ກຳລັງທົດສອບ Google Gemini...', null);
+      try {
+        const s = { geminiKey: $('geminiKey').value.trim(), geminiModel: $('geminiModel').value.trim() };
+        const res = await fetchGemini('ຕອບພຽງຄຳວ່າ: ເຊື່ອມຕໍ່ Gemini ສຳເລັດ', '', s);
+        showTestStatus('✅ ' + res.slice(0, 120), true);
+      } catch (e) {
+        showTestStatus('❌ ' + e.message, false);
+      }
+    };
+  }
+
+  if ($('testGroq')) {
+    $('testGroq').onclick = async () => {
+      showTestStatus('⏳ ກຳລັງທົດສອບ Groq...', null);
+      try {
+        const s = { groqKey: $('groqKey').value.trim(), groqModel: $('groqModel').value.trim() };
+        const res = await fetchGroq('ຕອບພຽງຄຳວ່າ: ເຊື່ອມຕໍ່ Groq ສຳເລັດ', '', s);
+        showTestStatus('✅ ' + res.slice(0, 120), true);
+      } catch (e) {
+        showTestStatus('❌ ' + e.message, false);
+      }
+    };
+  }
+
+  // --- 6. Export, Backup & Restore ---
+  function downloadFile(content, name, type) {
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $('exportBtn').onclick = () => {
+    const rows = [
+      ['ເລກທີ', 'ວັນທີ', 'ປະເພດ', 'ຜູ້ສົ່ງ', 'ເລື່ອງ', 'ສະຫຼຸບ', 'ກຳນົດ', 'ສະຖານະ', 'ຄຳເຫັນ'],
+      ...docs.map(d => [d.docNo, d.docDate, d.docType, d.sender, d.subject, d.summary, d.deadline, statusName(d.status), d.comment])
+    ];
+    const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    downloadFile(csv, 'documents.csv', 'text/csv;charset=utf-8');
+  };
+
+  const blobToBase64 = blob => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+
+  $('backupBtn').onclick = async () => {
+    const data = await Promise.all(docs.map(async d => ({
+      ...d,
+      fileBlob: d.fileBlob ? { name: d.fileName, type: d.fileBlob.type, data: await blobToBase64(d.fileBlob) } : null
+    })));
+    downloadFile(JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), documents: data }, null, 2), 'document-backup.json', 'application/json');
+    toast('ສຳຮອງຂໍ້ມູນແລ້ວ');
+  };
+
+  $('restoreBtn').onclick = () => $('restoreFile').click();
+
+  $('restoreFile').onchange = async () => {
+    const f = $('restoreFile').files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.documents)) throw new Error('Backup format not valid');
+      for (const d of data.documents) {
+        if (d.fileBlob?.data) {
+          const b = atob(d.fileBlob.data);
+          const arr = Uint8Array.from(b, c => c.charCodeAt(0));
+          d.fileBlob = new Blob([arr], { type: d.fileBlob.type || 'application/octet-stream' });
+        } else {
+          d.fileBlob = null;
+        }
+        await dbPut(d);
+      }
+      await refresh();
+      toast('ກູ້ຄືນຂໍ້ມູນສຳເລັດ');
+    } catch (e) {
+      toast('ກູ້ຄືນບໍ່ສຳເລັດ: ' + e.message);
+    }
+  };
+
+  $('deleteAll').onclick = async () => {
+    if (!confirm('ຄຳເຕືອນ: ຈະລົບເອກະສານທັງໝົດອອກຈາກ Browser. ທ່ານແນ່ໃຈບໍ?')) return;
+    await dbClear();
+    await refresh();
+    toast('ລົບຂໍ້ມູນແລ້ວ');
+  };
+
+  // --- 7. Initialize App ---
+  (async () => {
+    try {
+      db = await openDB();
+      await refresh();
+      loadSettings();
+      $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
+      $('docDate').value = new Date().toISOString().slice(0, 10);
+    } catch (e) {
+      toast('ເປີດຖານຂໍ້ມູນບໍ່ສຳເລັດ: ' + e.message);
+    }
+  })();
+</script>
+</body>
+</html>
