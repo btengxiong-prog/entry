@@ -4402,13 +4402,39 @@
   if ($('migrateToSupabaseBtn')) {
     $('migrateToSupabaseBtn').onclick = async () => {
       if (!sbClient) return toast('ກະລຸນາເຊື່ອມຕໍ່ Supabase ກ່ອນ');
-      const localDocs = await dbAll();
-      if (!localDocs.length) return toast('ບໍ່ມີເອກະສານໃນເຄື່ອງໃຫ້ໂອນ');
-      for (const item of localDocs) {
-        await syncDocToSupabase(item);
+      const statusBox = $('supabaseStatusText');
+      try {
+        let sourceDocs = await dbAll();
+        if (!sourceDocs.length) {
+          const savedFb = localStorage.getItem('docFirebaseConfig');
+          const fbCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
+          if (fbCfg?.databaseURL) {
+            toast('⏳ ກຳລັງດຶງເອກະສານຈາກ Firebase ເພື່ອໂອນຂຶ້ນ Supabase...');
+            const res = await fetch(fbCfg.databaseURL.replace(/\/$/, '') + '/incoming_documents.json');
+            if (res.ok) {
+              const fbData = await res.json();
+              if (fbData && typeof fbData === 'object') {
+                sourceDocs = Object.values(fbData);
+              }
+            }
+          }
+        }
+        if (!sourceDocs.length) {
+          return toast('⚠️ ບໍ່ພົບເອກະສານທັງໃນເຄື່ອງ ແລະ ໃນ Firebase');
+        }
+        for (const item of sourceDocs) {
+          await syncDocToSupabase(item);
+        }
+        await loadSupabaseData(1);
+        const okMsg = `🚀 ໂອນ ${sourceDocs.length} ເອກະສານຂຶ້ນ Supabase ສຳເລັດ`;
+        if (statusBox) { statusBox.textContent = '✅ ' + okMsg; statusBox.style.color = 'var(--green)'; }
+        toast(okMsg);
+      } catch (e) {
+        console.error('Supabase migrate error:', e);
+        const errMsg = '❌ ໂອນຂໍ້ມູນຂຶ້ນ Supabase ບໍ່ສຳເລັດ: ' + e.message;
+        if (statusBox) { statusBox.textContent = errMsg; statusBox.style.color = 'var(--red)'; }
+        toast(errMsg);
       }
-      await loadSupabaseData(1);
-      toast(`🚀 ໂອນ ${localDocs.length} ເອກະສານຂຶ້ນ Supabase ສຳເລັດ`);
     };
   }
 
