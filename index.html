@@ -4360,6 +4360,7 @@
       }
 
       updateSyncUI('online', '⚡ Supabase Cloud Connected (18 ແຂວງ / Server-Side Pagination)');
+      if ($('syncBadge')) $('syncBadge').textContent = '⚡ Supabase Online';
       if ($('supabaseStatusText')) {
         $('supabaseStatusText').textContent = `✅ ເຊື່ອມຕໍ່ Supabase ສຳເລັດ · ໜ່ວຍງານ: ${getActiveOfficeObj().office_name}`;
         $('supabaseStatusText').style.color = 'var(--green)';
