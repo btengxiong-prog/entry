@@ -28,7 +28,7 @@
     header {
       position: sticky; top: 0; z-index: 100;
       background: linear-gradient(120deg, #102b4d, #1d548b);
-      color: #fff; padding: 18px 24px;
+      color: #fff; padding: 12px 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
       box-shadow: 0 4px 18px #12345a22;
     }
@@ -158,8 +158,8 @@
     }
     .toast {
       position: fixed; right: 20px; bottom: 20px; background: #173e66; color: #fff;
-      padding: 13px 18px; border-radius: 9px; box-shadow: 0 6px 24px #0002;
-      display: none; z-index: 10; max-width: 360px;
+      padding: 13px 18px; border-radius: 9px; box-shadow: 0 6px 24px #0004;
+      display: none; z-index: 10000; max-width: 360px;
     }
     .footer {
       margin-top: auto;
@@ -322,9 +322,11 @@
       display: flex; justify-content: space-around; align-items: center;
       gap: 6px; flex-wrap: wrap; font-weight: 400;
     }
+    .slip-table tbody tr { height: 100%; }
+    .slip-table tbody td { height: 100%; }
     .slip-left-cell {
       display: flex; flex-direction: column; justify-content: space-between;
-      height: 100%; gap: 6px;
+      min-height: 76mm; height: 100%; gap: 6px;
     }
     .slip-comment-body {
       white-space: pre-wrap; word-break: break-word; line-height: 1.48;
@@ -332,20 +334,77 @@
     }
     .slip-sign-box {
       align-self: flex-end; text-align: center; min-width: 55%;
-      font-size: 12.5px; line-height: 1.45; padding-bottom: 26px;
+      font-size: 12.5px; line-height: 1.45; padding-bottom: 22px;
     }
-    .slip-sign-date {
-      outline: none;
+    .slip-sign-date { outline: none; }
+    .cut-line {
+      position: relative; border-top: 1.5px dashed #000; width: 100%; margin: 1.5mm 0; height: 0;
     }
+    .cut-line::after {
+      content: "✂"; position: absolute; right: 4px; top: -10px;
+      background: #fff; padding: 0 4px; font-size: 11px; color: #000;
+    }
+
+    /* Login Overlay & File Viewer Modal */
+    .login-overlay {
+      position: fixed; inset: 0; z-index: 9000;
+      background: linear-gradient(135deg, #0d233f 0%, #174879 55%, #12345a 100%);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-overlay.hidden { display: none; }
+    .login-card {
+      width: 100%; max-width: 410px; background: #fff; border-radius: 16px;
+      padding: 28px 24px; box-shadow: 0 18px 45px #00000045;
+      border-top: 4px solid var(--gold);
+    }
+    .login-head { text-align: center; margin-bottom: 20px; }
+    .login-head .ico-badge {
+      width: 56px; height: 56px; border-radius: 15px; margin: 0 auto 10px;
+      background: #eef4fb; color: var(--navy); font-size: 28px;
+      display: grid; place-items: center; border: 1px solid #d5e3f2;
+    }
+    .login-head h2 { margin: 0 0 5px; font-size: 19px; color: var(--navy); }
+    .login-head p { margin: 0; font-size: 12.5px; color: var(--muted); }
+    .viewer-modal {
+      position: fixed; inset: 0; background: #0d1f33d9; z-index: 1500;
+      display: none; flex-direction: column; align-items: center; justify-content: center; padding: 16px;
+    }
+    .viewer-modal.open { display: flex; }
+    .viewer-box {
+      width: 100%; max-width: 980px; background: #fff; border-radius: 12px;
+      overflow: hidden; box-shadow: 0 12px 36px #0005; display: flex; flex-direction: column;
+    }
+    .viewer-head {
+      padding: 12px 16px; background: var(--navy); color: #fff;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .viewer-body {
+      background: #2b3440; min-height: 74vh; max-height: 80vh;
+      display: flex; align-items: center; justify-content: center; overflow: auto;
+    }
+    .user-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #ffffff1f; border: 1px solid #ffffff45;
+      padding: 3px 10px; border-radius: 20px; font-size: 11.5px; color: #fff;
+    }
+    .logout-btn {
+      background: #c44747; color: #fff; border: 0; border-radius: 16px;
+      padding: 3px 10px; font-size: 11px; cursor: pointer; font-weight: 700; font-family: inherit;
+    }
+    .logout-btn:hover { filter: brightness(1.08); }
+
     @media print {
       @page { size: A4 portrait; margin: 0; }
       body { background: #fff !important; height: auto !important; overflow: visible !important; }
-      header, .shell, .toast, .print-bar { display: none !important; }
+      header, .shell, .toast, .print-bar, .login-overlay, .viewer-modal { display: none !important; }
       .print-modal {
         position: static !important; display: block !important;
         padding: 0 !important; background: #fff !important; overflow: visible !important;
       }
-      .a4-sheet { box-shadow: none !important; margin: 0 !important; }
+      .a4-sheet {
+        box-shadow: none !important; margin: 0 !important;
+        width: 210mm !important; height: 295mm !important; page-break-after: avoid;
+      }
     }
   </style>
 </head>
@@ -359,9 +418,11 @@
       <p>ລະບົບຈັດການເອກະສານຂາເຂົ້າ</p>
     </div>
   </div>
-  <div class="header-right">
-    ຫ້ອງການພະແນກ<br><span id="today"></span>
-    <div id="syncBadge" style="margin-top:5px; display:inline-block; padding:2px 9px; border-radius:20px; background:#ffffff20; border:1px solid #ffffff40; font-size:11px;">⚪ ໂໝດໃນເຄື່ອງ (Local)</div>
+  <div class="header-right" style="display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:nowrap; white-space:nowrap;">
+    <span id="today" style="font-size:12px; color:#d7e7f8;"></span>
+    <span id="syncBadge" style="display:inline-flex; align-items:center; padding:3px 10px; border-radius:20px; background:#ffffff20; border:1px solid #ffffff40; font-size:11.5px;">⚪ ໂໝດໃນເຄື່ອງ (Local)</span>
+    <span class="user-pill" id="currentUserBadge">👤 ຜູ້ໃຊ້ງານ</span>
+    <button type="button" class="logout-btn" id="logoutBtn" style="padding:4px 11px; font-size:11.5px;">ອອກຈາກລະບົບ</button>
   </div>
 </header>
 
@@ -373,7 +434,7 @@
     <button class="nav" data-page="documents"><span class="ico">▤</span>ເອກະສານຂາເຂົ້າ</button>
     <button class="nav" data-page="analysis"><span class="ico">✦</span>AI ວິເຄາະ</button>
     <button class="nav" data-page="followup"><span class="ico">☑</span>ຕິດຕາມວຽກ</button>
-    <button class="nav" data-page="settings"><span class="ico">⚙</span>ຕັ້ງຄ່າ AI</button>
+    <button class="nav" data-page="settings" id="navSettingsBtn"><span class="ico">⚙</span>ຕັ້ງຄ່າລະບົບ</button>
     <div class="aside-note">
       💡 ຄຳແນະນຳ<br>
       ຂໍ້ມູນເອກະສານຈະຊິ້ງຜ່ານ Firebase Realtime ອັດຕະໂນມັດ. ຄວນສຳຮອງຂໍ້ມູນ JSON ເປັນປະຈຳ.
@@ -429,7 +490,10 @@
             <small>PDF, DOCX, TXT, JPG, PNG (ໄຟລ໌ສະແກນຮອງຮັບ OCR)</small>
           </label>
           <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" hidden>
-          <div class="file-meta" id="fileMeta">ຍັງບໍ່ໄດ້ເລືອກໄຟລ໌</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; flex-wrap:wrap;">
+            <div class="file-meta" id="fileMeta" style="margin-top:0;">ຍັງບໍ່ໄດ້ເລືອກໄຟລ໌</div>
+            <button type="button" class="btn small" id="previewCurrentFileBtn" style="display:none; background:#e8f1ff; color:var(--blue); border-color:#b8d4f5;">👁️ ເປີດເບິ່ງໄຟລ໌ຕົ້ນສະບັບ</button>
+          </div>
           <div class="progress"><span id="progressBar"></span></div>
           <div class="smalltext muted" id="progressText"></div>
           <div class="field" style="margin-top:15px; flex:1; display:flex; flex-direction:column;">
@@ -673,6 +737,64 @@
       </div>
 
       <div class="panel">
+        <h3>☁️ ຕັ້ງຄ່າບ່ອນເກັບໄຟລ໌ຕົ້ນສະບັບ Cloud (PDF / ຮູບພາບ)</h3>
+        <p class="muted smalltext">
+          <b>ໂໝດອັດຕະໂນມັດ (ບໍ່ຕ້ອງຕັ້ງຄ່າ):</b> ໄຟລ໌ຂະໜາດບໍ່ເກີນ 3.5 MB ຈະຖືກຊິ້ງຂຶ້ນ Firebase Realtime Cloud ທັນທີ.<br>
+          <b>ໂໝດ Cloudinary (ແນະນຳສຳລັບໄຟລ໌ໃຫຍ່ 25MB+):</b> ປ້ອນ <code>Cloud Name</code> ແລະ <code>Unsigned Upload Preset</code> ດ້ານລຸ່ມ:
+        </p>
+        <div class="form-grid">
+          <div class="field">
+            <label>Cloudinary Cloud Name (ຖ້າມີ)</label>
+            <input id="cloudinaryCloudName" placeholder="ເຊັ່ນ: dxyz123abc">
+          </div>
+          <div class="field">
+            <label>Cloudinary Unsigned Upload Preset</label>
+            <input id="cloudinaryUploadPreset" placeholder="ເຊັ່ນ: incoming_docs_unsigned">
+          </div>
+        </div>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="btn primary" id="saveCloudStorageBtn">💾 ບັນທຶກຄ່າ Cloud Storage</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>👥 ຈັດການຜູ້ໃຊ້ງານ ແລະ ສິດການເຂົ້າເຖິງ (Admin / ພະນັກງານຂາເຂົ້າ)</h3>
+        <p class="muted smalltext">ກຳນົດບັນຊີຜູ້ໃຊ້ສຳລັບເຂົ້າສູ່ລະບົບ (ຂໍ້ມູນບັນຊີຈະຊິ້ງທຸກເຄື່ອງຜ່ານ Firebase Realtime ອັດຕະໂນມັດ):</p>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="field">
+            <label>ຊື່ຜູ້ໃຊ້ (Username)</label>
+            <input id="newUserUsername" placeholder="ເຊັ່ນ: somphone">
+          </div>
+          <div class="field">
+            <label>ລະຫັດຜ່ານ (Password)</label>
+            <input id="newUserPassword" placeholder="ປ້ອນລະຫັດຜ່ານ">
+          </div>
+          <div class="field">
+            <label>ຊື່ ແລະ ນາມສະກຸນ / ຕຳແໜ່ງ</label>
+            <input id="newUserFullName" placeholder="ເຊັ່ນ: ທ່ານ ສົມພອນ (ຂາເຂົ້າ)">
+          </div>
+          <div class="field">
+            <label>ສິດການໃຊ້ງານ (Role)</label>
+            <select id="newUserRole">
+              <option value="staff">ພະນັກງານຂາເຂົ້າ (ຮັບ/ວິເຄາະ/ພິມເອກະສານ)</option>
+              <option value="admin">Admin (ຜູ້ບໍລິຫານລະບົບ - ຄົບທຸກສິດ)</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions" style="margin-bottom:14px;">
+          <button type="button" class="btn primary" id="addUserBtn">＋ ເພີ່ມຜູ້ໃຊ້ງານ</button>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:520px;">
+            <thead>
+              <tr><th>ຊື່ຜູ້ໃຊ້ (Username)</th><th>ຊື່-ນາມສະກຸນ</th><th>ສິດ (Role)</th><th>ຈັດການ</th></tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
         <h3>ສຳຮອງ ແລະ ກູ້ຄືນຂໍ້ມູນ</h3>
         <p class="muted smalltext">ສຳຮອງລາຍການເອກະສານ ແລະ ໄຟລ໌ທີ່ເກັບໄວ້ໃນ Browser ເປັນ JSON. ການສຳຮອງນີ້ລວມເອກະສານແລະໄຟລ໌ທີ່ອັບໂຫຼດ.</p>
         <div class="actions">
@@ -716,6 +838,48 @@
     </div>
   </div>
   <div class="a4-sheet" id="a4Preview"></div>
+</div>
+
+<!-- ໜ້າຕ່າງເປີດເບິ່ງໄຟລ໌ຕົ້ນສະບັບ (PDF / ຮູບພາບ) -->
+<div class="viewer-modal" id="fileViewerModal">
+  <div class="viewer-box">
+    <div class="viewer-head">
+      <strong id="viewerFileName">📄 ໄຟລ໌ເອກະສານຕົ້ນສະບັບ</strong>
+      <div class="actions">
+        <a class="btn small gold" id="viewerOpenTabBtn" href="#" target="_blank" rel="noopener">↗️ ເປີດແທັບໃໝ່</a>
+        <a class="btn small" id="viewerDownloadBtn" href="#" download>⬇ ດາວໂຫຼດ</a>
+        <button type="button" class="btn small danger" id="closeViewerBtn">✕ ປິດ</button>
+      </div>
+    </div>
+    <div class="viewer-body" id="viewerBody"></div>
+  </div>
+</div>
+
+<!-- ໜ້າຕ່າງເຂົ້າສູ່ລະບົບ (Login) -->
+<div class="login-overlay" id="loginOverlay">
+  <form class="login-card" id="loginForm">
+    <div class="login-head">
+      <div class="ico-badge">🔐</div>
+      <h2>ເຂົ້າສູ່ລະບົບຈັດການເອກະສານ</h2>
+      <p>AI Document Assistant | ລະບົບຈັດການເອກະສານຂາເຂົ້າ</p>
+    </div>
+    <div class="field" style="margin-bottom:12px;">
+      <label>ຊື່ຜູ້ໃຊ້ (Username)</label>
+      <input id="loginUsername" autocomplete="username" placeholder="ປ້ອນຊື່ຜູ້ໃຊ້..." required>
+    </div>
+    <div class="field" style="margin-bottom:12px;">
+      <label>ລະຫັດຜ່ານ (Password)</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="ປ້ອນລະຫັດຜ່ານ..." required>
+    </div>
+    <label style="display:inline-flex; align-items:center; gap:7px; font-weight:400; margin-bottom:16px; cursor:pointer;">
+      <input type="checkbox" id="loginRemember" checked style="width:auto;">
+      <span>ຈື່ການເຂົ້າສູ່ລະບົບໃນເຄື່ອງນີ້</span>
+    </label>
+    <button type="submit" class="btn primary" style="width:100%; padding:11px; font-size:15px;">🔓 ເຂົ້າສູ່ລະບົບ</button>
+    <div class="smalltext muted" style="margin-top:14px; text-align:center; background:#f5f8fc; padding:8px; border-radius:8px;">
+      ບັນຊີເລີ່ມຕົ້ນ: <b>admin</b> / <b>1234</b> (Admin) ຫຼື <b>staff</b> / <b>1234</b> (ພະນັກງານຂາເຂົ້າ)
+    </div>
+  </form>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -805,24 +969,33 @@
     // ໜ້າເອກະສານຂາເຂົ້າ
     const q = ($('searchDocs')?.value || '').toLowerCase();
     const st = $('filterStatus')?.value || '';
+    const isAdmin = currentUser?.role === 'admin';
     const filtered = docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary].join(' ').toLowerCase().includes(q));
 
     $('docsTable').innerHTML = filtered.length
-      ? filtered.map(d => `
+      ? filtered.map(d => {
+          const hasFile = !!(d.fileUrl || d.hasCloudFile || d.fileBlob);
+          return `
           <tr>
             <td><b>${esc(d.docNo || '—')}</b><br><span class="muted">${fmtDate(d.docDate)}</span></td>
-            <td>${esc(d.subject || d.fileName || '—')}<br><span class="muted">${esc(d.docType || '')}</span></td>
+            <td>
+              ${esc(d.subject || d.fileName || '—')}<br>
+              <span class="muted">${esc(d.docType || '')}</span>
+              ${hasFile ? `<span style="display:inline-block; margin-left:6px; font-size:11px; color:var(--green); font-weight:700;">☁️ ມີໄຟລ໌</span>` : ''}
+            </td>
             <td>${esc(d.sender || '—')}</td>
             <td>${statusBadge(d.status)}</td>
             <td>
               <div class="actions">
+                ${hasFile ? `<button class="btn small" style="background:#e8f1ff; color:var(--blue); border-color:#b8d4f5;" onclick="viewOriginalFile('${d.id}')">👁️ ໄຟລ໌</button>` : ''}
                 <button class="btn small" onclick="editDoc('${d.id}')">ເບິ່ງ/ແກ້</button>
                 <button class="btn small gold" onclick="openPrintDoc('${d.id}', 'tracking')">🖨️ ພິມ</button>
                 <button class="btn small" onclick="analyzeDoc('${d.id}')">AI</button>
-                <button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>
+                ${isAdmin ? `<button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>` : ''}
               </div>
             </td>
-          </tr>`).join('')
+          </tr>`;
+        }).join('')
       : '<tr><td colspan="5" class="empty">ບໍ່ພົບເອກະສານ</td></tr>';
 
     // ໜ້າຕິດຕາມວຽກ
@@ -955,6 +1128,10 @@
     selectedFile = null;
     $('fileInput').value = '';
     $('fileMeta').textContent = 'ຍັງບໍ່ໄດ້ເລືອກໄຟລ໌';
+    if ($('previewCurrentFileBtn')) {
+      $('previewCurrentFileBtn').style.display = 'none';
+      $('previewCurrentFileBtn').onclick = null;
+    }
     $('extractedText').value = '';
     ['docNo', 'docDate', 'docSender', 'docSubject', 'docSummary', 'docDeadline', 'docComment'].forEach(id => $(id).value = '');
     $('docType').selectedIndex = 0;
@@ -970,6 +1147,10 @@
     selectedFile = file || null;
     if (!selectedFile) return;
     $('fileMeta').textContent = `${selectedFile.name} · ${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`;
+    if ($('previewCurrentFileBtn')) {
+      $('previewCurrentFileBtn').style.display = 'inline-block';
+      $('previewCurrentFileBtn').onclick = () => showBlobInViewer(selectedFile, selectedFile.name, selectedFile.type);
+    }
     if (!$('docSubject').value) $('docSubject').value = selectedFile.name.replace(/\.[^.]+$/, '');
     readSelected();
   }
@@ -1194,32 +1375,50 @@
     const subject = $('docSubject').value.trim();
     if (!subject) return toast('ກະລຸນາປ້ອນເລື່ອງເອກະສານ');
 
-    const id = $('saveBtn').dataset.edit || crypto.randomUUID();
+    const btn = $('saveBtn');
+    const oldBtnText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ ກຳລັງບັນທຶກ ແລະ ອັບໂຫຼດໄຟລ໌...';
+
+    const id = btn.dataset.edit || crypto.randomUUID();
     const old = docs.find(d => d.id === id) || {};
-    const record = {
-      ...old,
-      id,
-      docNo: $('docNo').value.trim(),
-      docDate: $('docDate').value,
-      docType: $('docType').value,
-      sender: $('docSender').value.trim(),
-      subject,
-      summary: $('docSummary').value.trim(),
-      deadline: $('docDeadline').value,
-      status: $('docStatus').value,
-      priority: $('docPriority')?.value || 'ທຳມະດາ',
-      purpose: $('docPurpose')?.value || 'ຂໍຄຳເຫັນຊີ້ນຳ',
-      leaders: getCheckedLeaders(),
-      comment: $('docComment').value.trim(),
-      text: $('extractedText').value,
-      fileName: selectedFile?.name || old.fileName || '',
-      fileBlob: selectedFile || old.fileBlob || null,
-      createdAt: old.createdAt || Date.now(),
-      createdDate: old.createdDate || new Date().toISOString().slice(0, 10),
-      updatedAt: Date.now()
+    let cloudFileMeta = {
+      fileUrl: old.fileUrl || '',
+      hasCloudFile: old.hasCloudFile || false,
+      fileMime: old.fileMime || ''
     };
 
     try {
+      if (selectedFile) {
+        cloudFileMeta = await uploadOriginalFileToCloud(selectedFile, id);
+      }
+
+      const record = {
+        ...old,
+        id,
+        docNo: $('docNo').value.trim(),
+        docDate: $('docDate').value,
+        docType: $('docType').value,
+        sender: $('docSender').value.trim(),
+        subject,
+        summary: $('docSummary').value.trim(),
+        deadline: $('docDeadline').value,
+        status: $('docStatus').value,
+        priority: $('docPriority')?.value || 'ທຳມະດາ',
+        purpose: $('docPurpose')?.value || 'ຂໍຄຳເຫັນຊີ້ນຳ',
+        leaders: getCheckedLeaders(),
+        comment: $('docComment').value.trim(),
+        text: $('extractedText').value,
+        fileName: selectedFile?.name || old.fileName || '',
+        fileMime: cloudFileMeta.fileMime || selectedFile?.type || old.fileMime || '',
+        fileUrl: cloudFileMeta.fileUrl || '',
+        hasCloudFile: cloudFileMeta.hasCloudFile || false,
+        fileBlob: selectedFile || old.fileBlob || null,
+        createdAt: old.createdAt || Date.now(),
+        createdDate: old.createdDate || new Date().toISOString().slice(0, 10),
+        updatedAt: Date.now()
+      };
+
       await dbPut(record);
       if (rtdb) {
         await syncDocToFirebase(record);
@@ -1227,10 +1426,13 @@
         await refresh();
       }
       clearForm();
-      toast(rtdb ? 'ບັນທຶກ & ຊິ້ງຂຶ້ນ Realtime ສຳເລັດ' : 'ບັນທຶກເອກະສານສຳເລັດ');
+      toast(rtdb ? 'ບັນທຶກ & ຊິ້ງຂຶ້ນ Cloud ສຳເລັດ' : 'ບັນທຶກເອກະສານສຳເລັດ');
       showPage('documents');
     } catch (e) {
       toast('ບັນທຶກບໍ່ສຳເລັດ: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldBtnText;
     }
   };
 
@@ -1241,6 +1443,11 @@
     $('saveBtn').dataset.edit = id;
     selectedFile = null;
     $('fileMeta').textContent = d.fileName || 'ໄຟລ໌ທີ່ເກັບໄວ້';
+    if ($('previewCurrentFileBtn')) {
+      const hasFile = !!(d.fileUrl || d.hasCloudFile || d.fileBlob);
+      $('previewCurrentFileBtn').style.display = hasFile ? 'inline-block' : 'none';
+      $('previewCurrentFileBtn').onclick = hasFile ? () => viewOriginalFile(id) : null;
+    }
     $('extractedText').value = d.text || '';
     $('docNo').value = d.docNo || '';
     $('docDate').value = d.docDate || '';
@@ -1461,10 +1668,12 @@
   $('doPrintBtn').onclick = () => window.print();
 
   window.removeDoc = async id => {
+    if (currentUser?.role !== 'admin') return toast('ສະເພາະ Admin ເທົ່ານັ້ນທີ່ສາມາດລົບເອກະສານໄດ້');
     if (!confirm('ຢືນຢັນລົບເອກະສານນີ້?')) return;
     await dbDelete(id);
     if (rtdb) {
       await rtdb.ref('incoming_documents/' + id).remove();
+      await rtdb.ref('incoming_cloud_files/' + id).remove();
     } else {
       await refresh();
     }
@@ -2062,6 +2271,16 @@
         renderLeaderCheckboxes();
       }
     });
+
+    rtdb.ref('incoming_users').on('value', snapshot => {
+      const val = snapshot.val();
+      if (Array.isArray(val) && val.length > 0) {
+        localStorage.setItem('docSystemUsers', JSON.stringify(val));
+        renderUsersTable();
+      } else {
+        rtdb.ref('incoming_users').set(getUsersList());
+      }
+    });
   }
 
   if ($('saveFirebaseBtn')) {
@@ -2109,13 +2328,304 @@
     };
   }
 
-  // --- 8. Initialize App ---
+  // --- 8. Cloud File Upload & Cross-Device Original File Viewer ---
+  const getCloudStorageCfg = () => JSON.parse(localStorage.getItem('docCloudStorageCfg') || '{}');
+
+  function loadCloudStorageCfg() {
+    const c = getCloudStorageCfg();
+    if ($('cloudinaryCloudName')) $('cloudinaryCloudName').value = c.cloudName || '';
+    if ($('cloudinaryUploadPreset')) $('cloudinaryUploadPreset').value = c.uploadPreset || '';
+  }
+
+  if ($('saveCloudStorageBtn')) {
+    $('saveCloudStorageBtn').onclick = () => {
+      const cfg = {
+        cloudName: $('cloudinaryCloudName').value.trim(),
+        uploadPreset: $('cloudinaryUploadPreset').value.trim()
+      };
+      localStorage.setItem('docCloudStorageCfg', JSON.stringify(cfg));
+      toast('💾 ບັນທຶກການຕັ້ງຄ່າ Cloud Storage ແລ້ວ');
+    };
+  }
+
+  const blobToDataUrl = blob => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+
+  async function uploadOriginalFileToCloud(file, docId) {
+    const c = getCloudStorageCfg();
+    const fileMime = file.type || 'application/octet-stream';
+
+    // 1. ຖ້າຕັ້ງຄ່າ Cloudinary ໄວ້ ໃຫ້ອັບໂຫຼດຂຶ້ນ Cloudinary ໂດຍກົງ
+    if (c.cloudName && c.uploadPreset) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', c.uploadPreset);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(c.cloudName)}/auto/upload`, {
+        method: 'POST',
+        body: fd
+      });
+      if (!res.ok) throw new Error('ອັບໂຫຼດຂຶ້ນ Cloudinary ບໍ່ສຳເລັດ (' + res.status + ')');
+      const data = await res.json();
+      return { fileUrl: data.secure_url, hasCloudFile: true, fileMime };
+    }
+
+    // 2. ໂໝດອັດຕະໂນມັດ: ເກັບໃນ Firebase Realtime Database (ສຳລັບໄຟລ໌ <= 3.5MB)
+    if (rtdb) {
+      if (file.size > 3.5 * 1024 * 1024) {
+        toast('⚠️ ໄຟລ໌ໃຫຍ່ກວ່າ 3.5MB (ກະລຸນາຕັ້ງຄ່າ Cloudinary ໃນໜ້າຕັ້ງຄ່າເພື່ອຊິ້ງໄຟລ໌ໃຫຍ່)');
+        return { fileUrl: '', hasCloudFile: false, fileMime };
+      }
+      const dataUrl = await blobToDataUrl(file);
+      await rtdb.ref('incoming_cloud_files/' + docId).set({
+        dataUrl,
+        fileName: file.name,
+        fileMime,
+        updatedAt: Date.now()
+      });
+      return { fileUrl: '', hasCloudFile: true, fileMime };
+    }
+
+    return { fileUrl: '', hasCloudFile: false, fileMime };
+  }
+
+  let activeViewerObjectUrl = null;
+
+  function openViewerWithSource(srcUrl, fileName, fileMime) {
+    $('viewerFileName').textContent = '📄 ' + (fileName || 'ໄຟລ໌ເອກະສານຕົ້ນສະບັບ');
+    $('viewerOpenTabBtn').href = srcUrl;
+    $('viewerDownloadBtn').href = srcUrl;
+    $('viewerDownloadBtn').download = fileName || 'document';
+
+    const lower = (fileName || '').toLowerCase();
+    const isPdf = (fileMime || '').includes('pdf') || lower.endsWith('.pdf') || srcUrl.startsWith('data:application/pdf');
+    const isImg = (fileMime || '').startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/.test(lower) || srcUrl.startsWith('data:image/');
+
+    if (isPdf) {
+      $('viewerBody').innerHTML = `<iframe src="${srcUrl}" style="width:100%; height:76vh; border:0; background:#fff;"></iframe>`;
+    } else if (isImg) {
+      $('viewerBody').innerHTML = `<img src="${srcUrl}" alt="${esc(fileName)}" style="max-width:100%; max-height:76vh; object-fit:contain;">`;
+    } else {
+      $('viewerBody').innerHTML = `
+        <div style="text-align:center; color:#fff; padding:32px;">
+          <div style="font-size:48px; margin-bottom:12px;">📁</div>
+          <p style="margin-bottom:16px;">ໄຟລ໌ປະເພດ <b>${esc(fileName)}</b> ບໍ່ຮອງຮັບການສະແດງຕົວຢ່າງໃນໜ້າຈໍ ກະລຸນາກົດດາວໂຫຼດເພື່ອເປີດ:</p>
+          <a class="btn gold" href="${srcUrl}" download="${esc(fileName || 'document')}">⬇ ດາວໂຫຼດໄຟລ໌ເອກະສານ</a>
+        </div>`;
+    }
+    $('fileViewerModal').classList.add('open');
+  }
+
+  function showBlobInViewer(blob, fileName, fileMime) {
+    if (activeViewerObjectUrl) URL.revokeObjectURL(activeViewerObjectUrl);
+    activeViewerObjectUrl = URL.createObjectURL(blob);
+    openViewerWithSource(activeViewerObjectUrl, fileName, fileMime || blob.type);
+  }
+
+  window.viewOriginalFile = async id => {
+    const d = docs.find(x => x.id === id);
+    if (!d) return;
+
+    // 1. ກວດຫາໄຟລ໌ໃນເຄື່ອງກ່ອນ (IndexedDB)
+    if (d.fileBlob) {
+      return showBlobInViewer(d.fileBlob, d.fileName, d.fileMime);
+    }
+
+    // 2. ກວດຫາລິ້ງ Cloudinary
+    if (d.fileUrl) {
+      return openViewerWithSource(d.fileUrl, d.fileName, d.fileMime);
+    }
+
+    // 3. ດຶງຈາກ Firebase Realtime Cloud
+    if (d.hasCloudFile && rtdb) {
+      toast('⏳ ກຳລັງໂຫຼດໄຟລ໌ຕົ້ນສະບັບຈາກ Cloud...');
+      try {
+        const snap = await rtdb.ref('incoming_cloud_files/' + id).once('value');
+        const val = snap.val();
+        if (val?.dataUrl) {
+          return openViewerWithSource(val.dataUrl, val.fileName || d.fileName, val.fileMime || d.fileMime);
+        }
+      } catch (e) {
+        return toast('❌ ໂຫຼດໄຟລ໌ບໍ່ສຳເລັດ: ' + e.message);
+      }
+    }
+
+    toast('⚠️ ບໍ່ພົບໄຟລ໌ຕົ້ນສະບັບໃນລະບົບ');
+  };
+
+  if ($('closeViewerBtn')) {
+    $('closeViewerBtn').onclick = () => {
+      $('fileViewerModal').classList.remove('open');
+      $('viewerBody').innerHTML = '';
+      if (activeViewerObjectUrl) {
+        URL.revokeObjectURL(activeViewerObjectUrl);
+        activeViewerObjectUrl = null;
+      }
+    };
+  }
+
+  // --- 9. ລະບົບເຂົ້າສູ່ລະບົບ ແລະ ແຍກສິດຜູ້ໃຊ້ (Admin & ພະນັກງານຂາເຂົ້າ) ---
+  const DEFAULT_USERS = [
+    { username: 'admin', password: '1234', fullName: 'ຜູ້ບໍລິຫານລະບົບ (Admin)', role: 'admin' },
+    { username: 'staff', password: '1234', fullName: 'ພະນັກງານຮັບເອກະສານຂາເຂົ້າ', role: 'staff' }
+  ];
+
+  let currentUser = null;
+
+  function getUsersList() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('docSystemUsers') || 'null');
+      return Array.isArray(saved) && saved.length ? saved : [...DEFAULT_USERS];
+    } catch {
+      return [...DEFAULT_USERS];
+    }
+  }
+
+  function saveUsersList(list) {
+    localStorage.setItem('docSystemUsers', JSON.stringify(list));
+    if (rtdb) {
+      rtdb.ref('incoming_users').set(list).catch(err => console.warn('Sync users error:', err));
+    }
+  }
+
+  function renderUsersTable() {
+    const tbody = $('usersTableBody');
+    if (!tbody) return;
+    const list = getUsersList();
+    tbody.innerHTML = list.map((u, idx) => `
+      <tr>
+        <td><b>${esc(u.username)}</b></td>
+        <td>${esc(u.fullName || '—')}</td>
+        <td><span class="status ${u.role === 'admin' ? 'done' : 'review'}">${u.role === 'admin' ? '👑 Admin' : '👤 ພະນັກງານຂາເຂົ້າ'}</span></td>
+        <td>
+          <div class="actions">
+            <button type="button" class="btn small" onclick="resetUserPass(${idx})">🔑 ປ່ຽນລະຫັດ</button>
+            <button type="button" class="btn small danger" onclick="deleteSystemUser(${idx})">ລົບ</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.resetUserPass = idx => {
+    const list = getUsersList();
+    const u = list[idx];
+    if (!u) return;
+    const newPass = prompt(`ປ້ອນລະຫັດຜ່ານໃໝ່ສຳລັບ "${u.username}":`, u.password);
+    if (newPass === null) return;
+    if (!newPass.trim()) return toast('ລະຫັດຜ່ານຫ້າມວ່າງ');
+    list[idx].password = newPass.trim();
+    saveUsersList(list);
+    renderUsersTable();
+    toast('ປ່ຽນລະຫັດຜ່ານສຳເລັດ');
+  };
+
+  window.deleteSystemUser = idx => {
+    const list = getUsersList();
+    const target = list[idx];
+    if (!target) return;
+    const adminCount = list.filter(x => x.role === 'admin').length;
+    if (target.role === 'admin' && adminCount <= 1) {
+      return toast('⚠️ ບໍ່ສາມາດລົບບັນຊີ Admin ຄົນສຸດທ້າຍໄດ້');
+    }
+    if (!confirm(`ຢືນຢັນລົບຜູ້ໃຊ້ "${target.username}"?`)) return;
+    list.splice(idx, 1);
+    saveUsersList(list);
+    renderUsersTable();
+    toast('ລົບຜູ້ໃຊ້ງານແລ້ວ');
+  };
+
+  if ($('addUserBtn')) {
+    $('addUserBtn').onclick = () => {
+      const username = $('newUserUsername').value.trim();
+      const password = $('newUserPassword').value.trim();
+      const fullName = $('newUserFullName').value.trim();
+      const role = $('newUserRole').value;
+      if (!username || !password) return toast('ກະລຸນາປ້ອນຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານ');
+
+      const list = getUsersList();
+      if (list.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+        return toast('ມີຊື່ຜູ້ໃຊ້ນີ້ຢູ່ໃນລະບົບແລ້ວ');
+      }
+      list.push({ username, password, fullName: fullName || username, role });
+      saveUsersList(list);
+      renderUsersTable();
+      $('newUserUsername').value = '';
+      $('newUserPassword').value = '';
+      $('newUserFullName').value = '';
+      toast(`✅ ເພີ່ມຜູ້ໃຊ້ "${username}" ສຳເລັດ`);
+    };
+  }
+
+  function applyAuthSession() {
+    const saved = localStorage.getItem('docCurrentUser') || sessionStorage.getItem('docCurrentUser');
+    try { currentUser = saved ? JSON.parse(saved) : null; } catch { currentUser = null; }
+
+    const overlay = $('loginOverlay');
+    if (!currentUser) {
+      if (overlay) overlay.classList.remove('hidden');
+      return;
+    }
+
+    if (overlay) overlay.classList.add('hidden');
+    const isAdmin = currentUser.role === 'admin';
+    if ($('currentUserBadge')) {
+      const displayName = currentUser.fullName || currentUser.username;
+      const roleTag = isAdmin ? 'Admin' : 'ພະນັກງານຂາເຂົ້າ';
+      $('currentUserBadge').textContent = `${isAdmin ? '👑' : '👤'} ${displayName.includes(roleTag) ? displayName : `${displayName} (${roleTag})`}`;
+    }
+    if ($('navSettingsBtn')) {
+      $('navSettingsBtn').style.display = isAdmin ? 'flex' : 'none';
+    }
+    if (!isAdmin && $('page-settings').classList.contains('active')) {
+      showPage('dashboard');
+    }
+    render();
+  }
+
+  if ($('loginForm')) {
+    $('loginForm').onsubmit = e => {
+      e.preventDefault();
+      const u = $('loginUsername').value.trim();
+      const p = $('loginPassword').value.trim();
+      const found = getUsersList().find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+      if (!found) return toast('❌ ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ');
+
+      const sessionData = JSON.stringify({ username: found.username, fullName: found.fullName, role: found.role });
+      if ($('loginRemember').checked) {
+        localStorage.setItem('docCurrentUser', sessionData);
+      } else {
+        sessionStorage.setItem('docCurrentUser', sessionData);
+      }
+      $('loginPassword').value = '';
+      applyAuthSession();
+      toast(`ຍິນດີຕ້ອນຮັບ ${found.fullName || found.username}`);
+    };
+  }
+
+  if ($('logoutBtn')) {
+    $('logoutBtn').onclick = () => {
+      if (!confirm('ຕ້ອງການອອກຈາກລະບົບບໍ?')) return;
+      localStorage.removeItem('docCurrentUser');
+      sessionStorage.removeItem('docCurrentUser');
+      currentUser = null;
+      applyAuthSession();
+    };
+  }
+
+  // --- 10. Initialize App ---
   (async () => {
     try {
       db = await openDB();
       await refresh();
       loadSettings();
+      loadCloudStorageCfg();
       renderLeaderCheckboxes();
+      renderUsersTable();
+      applyAuthSession();
       $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
       $('docDate').value = new Date().toISOString().slice(0, 10);
 
