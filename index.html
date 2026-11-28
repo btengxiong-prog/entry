@@ -9,6 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --navy: #12345a; --blue: #2463a6; --gold: #d6a94b;
@@ -651,7 +652,10 @@
       <div class="panel">
         <div class="toolbar">
           <input id="searchDocs" placeholder="ຄົ້ນຫາເລກທີ, ເລື່ອງ, ຜູ້ສົ່ງ...">
-          <select id="filterStatus" style="max-width:220px">
+          <select id="filterOfficeScope" style="max-width:250px; display:none;">
+            <option value="ALL_PROVINCE">🏢 ທຸກເມືອງໃນແຂວງ (ລວມ)</option>
+          </select>
+          <select id="filterStatus" style="max-width:200px">
             <option value="">ທຸກສະຖານະ</option>
             <option value="wait">ລໍຖ້າພິຈາລະນາ</option>
             <option value="review">ກຳລັງດຳເນີນ</option>
@@ -666,6 +670,14 @@
             </thead>
             <tbody id="docsTable"></tbody>
           </table>
+        </div>
+        <div id="paginationBar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; flex-wrap:wrap;">
+          <span class="smalltext muted" id="pageInfoText">ສະແດງ 0 ລາຍການ</span>
+          <div class="actions">
+            <button type="button" class="btn small" id="prevPageBtn">◀ ໜ້າກ່ອນ</button>
+            <span class="smalltext" id="pageNumberText" style="font-weight:700; padding:0 6px;">ໜ້າ 1</span>
+            <button type="button" class="btn small" id="nextPageBtn">ໜ້າຖັດໄປ ▶</button>
+          </div>
         </div>
       </div>
     </section>
@@ -920,6 +932,31 @@
       </div>
 
       <div class="panel">
+        <h3>⚡ ເຊື່ອມຕໍ່ Supabase Cloud (ຮອງຮັບ 18 ແຂວງ / ທຸກເມືອງ &amp; 3,000+ ເອກະສານ/ມື້)</h3>
+        <p class="muted smalltext">ເມື່ອເຊື່ອມຕໍ່ Supabase ລະບົບຈະແບ່ງໜ້າດຶງຂໍ້ມູນສະເພາະໜ່ວຍງານ (Server-Side Pagination) ແລະ ເກັບໄຟລ໌ PDF/ຮູບພາບລົງ Supabase Storage ໂດຍກົງ:</p>
+        <div class="form-grid">
+          <div class="field">
+            <label>Supabase Project URL</label>
+            <input id="supabaseUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co">
+          </div>
+          <div class="field">
+            <label>Supabase Anon Public Key</label>
+            <input id="supabaseKeyInput" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6...">
+          </div>
+          <div class="field full">
+            <label>ໜ່ວຍງານປະຈຳເຄື່ອງນີ້ (Default Office)</label>
+            <select id="defaultOfficeSelect"></select>
+          </div>
+        </div>
+        <div class="actions" style="margin-top:12px;">
+          <button type="button" class="btn primary" id="saveSupabaseBtn">💾 ບັນທຶກ &amp; ເຊື່ອມຕໍ່ Supabase</button>
+          <button type="button" class="btn gold" id="migrateToSupabaseBtn">🚀 ໂອນຂໍ້ມູນເດີມຂຶ້ນ Supabase</button>
+          <button type="button" class="btn danger" id="disconnectSupabaseBtn">🔌 ປິດການເຊື່ອມຕໍ່ Supabase</button>
+        </div>
+        <div id="supabaseStatusText" class="smalltext" style="margin-top:10px; font-weight:700;"></div>
+      </div>
+
+      <div class="panel">
         <h3>☁️ ຕັ້ງຄ່າບ່ອນເກັບໄຟລ໌ຕົ້ນສະບັບ Cloud (PDF / ຮູບພາບ)</h3>
         <p class="muted smalltext">
           <b>ໂໝດອັດຕະໂນມັດ (ບໍ່ຕ້ອງຕັ້ງຄ່າ):</b> ໄຟລ໌ຂະໜາດບໍ່ເກີນ 3.5 MB ຈະຖືກຊິ້ງຂຶ້ນ Firebase Realtime Cloud ທັນທີ.<br>
@@ -959,9 +996,14 @@
           <div class="field">
             <label>ສິດການໃຊ້ງານ (Role)</label>
             <select id="newUserRole">
-              <option value="staff">ພະນັກງານຂາເຂົ້າ (ຮັບ/ວິເຄາະ/ພິມເອກະສານ)</option>
-              <option value="admin">Admin (ຜູ້ບໍລິຫານລະບົບ - ຄົບທຸກສິດ)</option>
+              <option value="staff">ພະນັກງານຂາເຂົ້າ (ເຫັນສະເພາະໜ່ວຍງານຕົນ)</option>
+              <option value="admin">Admin ແຂວງ (ເຫັນທັງພະແນກແຂວງ &amp; ທຸກເມືອງໃນແຂວງ)</option>
+              <option value="super_admin">Super Admin ກະຊວງ (ເຫັນທົ່ວປະເທດ 18 ແຂວງ)</option>
             </select>
+          </div>
+          <div class="field full">
+            <label>ສັງກັດໜ່ວຍງານ (ແຂວງ / ເມືອງ)</label>
+            <select id="newUserOffice"></select>
           </div>
         </div>
         <div class="actions" style="margin-bottom:14px;">
@@ -1164,11 +1206,28 @@
     // ໜ້າເອກະສານຂາເຂົ້າ
     const q = ($('searchDocs')?.value || '').toLowerCase();
     const st = $('filterStatus')?.value || '';
-    const isAdmin = currentUser?.role === 'admin';
-    const filtered = docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary, d.createdBy, d.updatedBy].join(' ').toLowerCase().includes(q));
+    const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
+    const filtered = sbClient
+      ? docs
+      : docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary, d.createdBy, d.updatedBy].join(' ').toLowerCase().includes(q));
 
-    $('docsTable').innerHTML = filtered.length
-      ? filtered.map(d => {
+    const totalItems = sbClient ? sbTotalDocs : filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const pageSlice = sbClient
+      ? filtered
+      : filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+    if ($('pageInfoText')) {
+      $('pageInfoText').textContent = `ສະແດງ ${pageSlice.length} ຈາກທັງໝົດ ${totalItems.toLocaleString()} ສະບັບ`;
+      $('pageNumberText').textContent = `ໜ້າ ${currentPage} / ${totalPages}`;
+      $('prevPageBtn').disabled = currentPage <= 1;
+      $('nextPageBtn').disabled = currentPage >= totalPages;
+    }
+
+    $('docsTable').innerHTML = pageSlice.length
+      ? pageSlice.map(d => {
           const hasFile = !!(d.fileUrl || d.hasCloudFile || d.fileBlob);
           const creator = d.createdBy || 'ບໍ່ລະບຸ';
           const editor = d.updatedBy || creator;
@@ -1623,9 +1682,13 @@
         cloudFileMeta = await uploadOriginalFileToCloud(selectedFile, id);
       }
 
+      const activeOffice = getActiveOfficeObj();
       const record = {
         ...old,
         id,
+        office_id: old.office_id || activeOffice.office_id,
+        province_name: old.province_name || activeOffice.province_name,
+        district_name: old.district_name || activeOffice.district_name,
         docNo: $('docNo').value.trim(),
         docDate: $('docDate').value,
         docType: $('docType').value,
@@ -1657,7 +1720,10 @@
       };
 
       await dbPut(record);
-      if (rtdb) {
+      if (sbClient) {
+        await syncDocToSupabase(record);
+        await loadSupabaseData(1);
+      } else if (rtdb) {
         await syncDocToFirebase(record);
       } else {
         await refresh();
@@ -1908,10 +1974,15 @@
   };
 
   window.removeDoc = async id => {
-    if (currentUser?.role !== 'admin') return toast('ສະເພາະ Admin ເທົ່ານັ້ນທີ່ສາມາດລົບເອກະສານໄດ້');
+    if (currentUser?.role !== 'admin' && currentUser?.role !== 'super_admin') {
+      return toast('ສະເພາະ Admin ເທົ່ານັ້ນທີ່ສາມາດລົບເອກະສານໄດ້');
+    }
     if (!confirm('ຢືນຢັນລົບເອກະສານນີ້?')) return;
     await dbDelete(id);
-    if (rtdb) {
+    if (sbClient) {
+      await sbClient.from('incoming_documents').delete().eq('id', id);
+      await loadSupabaseData(currentPage);
+    } else if (rtdb) {
       await rtdb.ref('incoming_documents/' + id).remove();
       await rtdb.ref('incoming_cloud_files/' + id).remove();
     } else {
@@ -2599,6 +2670,20 @@
     const c = getCloudStorageCfg();
     const fileMime = file.type || 'application/octet-stream';
 
+    // 0. ຖ້າເຊື່ອມຕໍ່ Supabase ໄວ້ ໃຫ້ອັບໂຫຼດຂຶ້ນ Supabase Storage (incoming-files) ໂດຍກົງ
+    if (sbClient) {
+      const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-zA-Z0-9]/g, '');
+      const office = getActiveOfficeObj();
+      const filePath = `${office.office_id}/${new Date().toISOString().slice(0, 7)}/${docId}.${ext}`;
+      const { error } = await sbClient.storage.from('incoming-files').upload(filePath, file, {
+        upsert: true,
+        contentType: fileMime
+      });
+      if (error) throw new Error('ອັບໂຫຼດຂຶ້ນ Supabase Storage ບໍ່ສຳເລັດ: ' + error.message);
+      const { data: pub } = sbClient.storage.from('incoming-files').getPublicUrl(filePath);
+      return { fileUrl: pub.publicUrl, hasCloudFile: true, fileMime };
+    }
+
     // 1. ຖ້າຕັ້ງຄ່າ Cloudinary ໄວ້ ໃຫ້ອັບໂຫຼດຂຶ້ນ Cloudinary ໂດຍກົງ
     if (c.cloudName && c.uploadPreset) {
       const fd = new FormData();
@@ -2933,7 +3018,10 @@
 
     try {
       await dbPut(updatedRecord);
-      if (rtdb) {
+      if (sbClient) {
+        await syncDocToSupabase(updatedRecord);
+        await loadSupabaseData(currentPage);
+      } else if (rtdb) {
         await syncDocToFirebase(updatedRecord);
       } else {
         await refresh();
@@ -3112,19 +3200,327 @@
     };
   }
 
-  // --- 11. Initialize App ---
+  // --- 11. Supabase Multi-Province/District Engine & Server-Side Pagination ---
+  const PAGE_SIZE = 30;
+  let currentPage = 1;
+  let sbClient = null;
+  let sbTotalDocs = 0;
+
+  const DEFAULT_OFFICES = [
+    { office_id: 'MIN-EDU', level: 'ministry', province_name: 'ກະຊວງສຶກສາທິການ ແລະ ກິລາ', district_name: '', office_name: 'ຫ້ອງການກະຊວງ ສສກ' },
+    { office_id: 'P-XAY', level: 'province', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: '', office_name: 'ພະແນກ ສກຂ ໄຊຍະບູລີ' },
+    { office_id: 'D-XAY-01', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງໄຊຍະບູລີ', office_name: 'ຫ້ອງການ ສກມ ໄຊຍະບູລີ' },
+    { office_id: 'D-XAY-02', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງຄອບ', office_name: 'ຫ້ອງການ ສກມ ຄອບ' },
+    { office_id: 'D-XAY-03', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງຫົງສາ', office_name: 'ຫ້ອງການ ສກມ ຫົງສາ' },
+    { office_id: 'D-XAY-04', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງເງິນ', office_name: 'ຫ້ອງການ ສກມ ເງິນ' },
+    { office_id: 'D-XAY-05', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງຊຽງຮ່ອນ', office_name: 'ຫ້ອງການ ສກມ ຊຽງຮ່ອນ' },
+    { office_id: 'D-XAY-06', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງພຽງ', office_name: 'ຫ້ອງການ ສກມ ພຽງ' },
+    { office_id: 'D-XAY-07', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງປາກລາຍ', office_name: 'ຫ້ອງການ ສກມ ປາກລາຍ' },
+    { office_id: 'D-XAY-08', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງແກ່ນທ້າວ', office_name: 'ຫ້ອງການ ສກມ ແກ່ນທ້າວ' },
+    { office_id: 'D-XAY-09', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງບໍ່ແຕນ', office_name: 'ຫ້ອງການ ສກມ ບໍ່ແຕນ' },
+    { office_id: 'D-XAY-10', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງທົ່ງມີໄຊ', office_name: 'ຫ້ອງການ ສກມ ທົ່ງມີໄຊ' },
+    { office_id: 'D-XAY-11', level: 'district', province_name: 'ແຂວງໄຊຍະບູລີ', district_name: 'ເມືອງໄຊສະຖານ', office_name: 'ຫ້ອງການ ສກມ ໄຊສະຖານ' },
+    { office_id: 'P-VTE', level: 'province', province_name: 'ນະຄອນຫຼວງວຽງຈັນ', district_name: '', office_name: 'ພະແນກ ສກຂ ນະຄອນຫຼວງວຽງຈັນ' },
+    { office_id: 'P-LPB', level: 'province', province_name: 'ແຂວງຫຼວງພະບາງ', district_name: '', office_name: 'ພະແນກ ສກຂ ຫຼວງພະບາງ' },
+    { office_id: 'P-CPS', level: 'province', province_name: 'ແຂວງຈຳປາສັກ', district_name: '', office_name: 'ພະແນກ ສກຂ ຈຳປາສັກ' }
+  ];
+
+  let officesList = [...DEFAULT_OFFICES];
+
+  function getActiveOfficeObj() {
+    const targetId = currentUser?.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY';
+    return officesList.find(o => o.office_id === targetId) || officesList[1] || DEFAULT_OFFICES[1];
+  }
+
+  function populateOfficeSelectors() {
+    const optionsHtml = officesList.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)} (${esc(o.province_name)})</option>`).join('');
+    if ($('defaultOfficeSelect')) {
+      $('defaultOfficeSelect').innerHTML = optionsHtml;
+      $('defaultOfficeSelect').value = localStorage.getItem('docDefaultOfficeId') || 'P-XAY';
+    }
+    if ($('newUserOffice')) {
+      $('newUserOffice').innerHTML = optionsHtml;
+      $('newUserOffice').value = getActiveOfficeObj().office_id;
+    }
+
+    const scopeSel = $('filterOfficeScope');
+    if (scopeSel) {
+      const activeOffice = getActiveOfficeObj();
+      const role = currentUser?.role || 'staff';
+      if (role === 'super_admin') {
+        scopeSel.style.display = 'block';
+        scopeSel.innerHTML = `<option value="ALL_COUNTRY">🇱🇦 ທົ່ວປະເທດ (ທຸກແຂວງ/ເມືອງ)</option>` + optionsHtml;
+      } else if (role === 'admin') {
+        scopeSel.style.display = 'block';
+        const provOffices = officesList.filter(o => o.province_name === activeOffice.province_name);
+        scopeSel.innerHTML = `<option value="ALL_PROVINCE">🏢 ທັງແຂວງ (${esc(activeOffice.province_name)})</option>` +
+          provOffices.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)}</option>`).join('');
+      } else {
+        scopeSel.style.display = 'none';
+      }
+    }
+  }
+
+  const mapDocToDbRow = d => ({
+    id: d.id,
+    office_id: d.office_id || getActiveOfficeObj().office_id,
+    province_name: d.province_name || getActiveOfficeObj().province_name,
+    district_name: d.district_name || getActiveOfficeObj().district_name,
+    doc_no: d.docNo || '',
+    doc_date: d.docDate || null,
+    doc_type: d.docType || 'ອື່ນໆ',
+    sender: d.sender || '',
+    subject: d.subject || '',
+    summary: d.summary || '',
+    deadline: d.deadline || null,
+    status: d.status || 'wait',
+    priority: d.priority || 'ທຳມະດາ',
+    purpose: d.purpose || 'ຂໍຄຳເຫັນຊີ້ນຳ',
+    leaders: Array.isArray(d.leaders) ? d.leaders : [],
+    comment: d.comment || '',
+    extracted_text: d.text || '',
+    file_name: d.fileName || '',
+    file_mime: d.fileMime || '',
+    file_url: d.fileUrl || '',
+    created_at: d.createdAt || Date.now(),
+    created_date: d.createdDate || new Date().toISOString().slice(0, 10),
+    created_by: d.createdBy || '',
+    updated_at: d.updatedAt || Date.now(),
+    updated_by: d.updatedBy || '',
+    audit_logs: Array.isArray(d.auditLogs) ? d.auditLogs : []
+  });
+
+  const mapDbRowToDoc = r => ({
+    id: r.id,
+    office_id: r.office_id,
+    province_name: r.province_name,
+    district_name: r.district_name,
+    docNo: r.doc_no || '',
+    docDate: r.doc_date || '',
+    docType: r.doc_type || 'ອື່ນໆ',
+    sender: r.sender || '',
+    subject: r.subject || '',
+    summary: r.summary || '',
+    deadline: r.deadline || '',
+    status: r.status || 'wait',
+    priority: r.priority || 'ທຳມະດາ',
+    purpose: r.purpose || 'ຂໍຄຳເຫັນຊີ້ນຳ',
+    leaders: Array.isArray(r.leaders) ? r.leaders : [],
+    comment: r.comment || '',
+    text: r.extracted_text || '',
+    fileName: r.file_name || '',
+    fileMime: r.file_mime || '',
+    fileUrl: r.file_url || '',
+    hasCloudFile: Boolean(r.file_url),
+    createdAt: Number(r.created_at) || Date.now(),
+    createdDate: r.created_date || '',
+    createdBy: r.created_by || '',
+    updatedAt: Number(r.updated_at) || Date.now(),
+    updatedBy: r.updated_by || '',
+    auditLogs: Array.isArray(r.audit_logs) ? r.audit_logs : []
+  });
+
+  async function syncDocToSupabase(record) {
+    if (!sbClient) return;
+    const row = mapDocToDbRow(record);
+    const { error } = await sbClient.from('incoming_documents').upsert(row, { onConflict: 'id' });
+    if (error) throw new Error('Supabase Sync Error: ' + error.message);
+  }
+
+  function applyOfficeScopeFilter(query) {
+    const activeOffice = getActiveOfficeObj();
+    const role = currentUser?.role || 'staff';
+    const scope = $('filterOfficeScope')?.value || 'ALL_PROVINCE';
+
+    if (role === 'super_admin') {
+      if (scope !== 'ALL_COUNTRY') return query.eq('office_id', scope);
+      return query;
+    }
+    if (role === 'admin') {
+      if (scope === 'ALL_PROVINCE') return query.eq('province_name', activeOffice.province_name);
+      return query.eq('office_id', scope);
+    }
+    return query.eq('office_id', activeOffice.office_id);
+  }
+
+  async function refreshSupabaseStats() {
+    if (!sbClient) return;
+    const monthPrefix = new Date().toISOString().slice(0, 7) + '-01';
+
+    const countWith = async extraFn => {
+      let q = sbClient.from('incoming_documents').select('id', { count: 'exact', head: true });
+      q = applyOfficeScopeFilter(q);
+      if (extraFn) q = extraFn(q);
+      const { count } = await q;
+      return count || 0;
+    };
+
+    const [total, pending, done, thisMonth] = await Promise.all([
+      countWith(null),
+      countWith(q => q.neq('status', 'done')),
+      countWith(q => q.eq('status', 'done')),
+      countWith(q => q.gte('created_date', monthPrefix))
+    ]);
+
+    $('stat-total').textContent = total.toLocaleString();
+    $('stat-wait').textContent = pending.toLocaleString();
+    $('stat-done').textContent = done.toLocaleString();
+    $('stat-month').textContent = thisMonth.toLocaleString();
+  }
+
+  async function loadSupabaseData(page = 1) {
+    if (!sbClient) return;
+    currentPage = Math.max(1, page);
+    const qText = ($('searchDocs')?.value || '').trim();
+    const st = $('filterStatus')?.value || '';
+    const from = (currentPage - 1) * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+
+    let query = sbClient
+      .from('incoming_documents')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    query = applyOfficeScopeFilter(query);
+    if (st) query = query.eq('status', st);
+    if (qText) {
+      const safe = qText.replace(/[%_,]/g, '');
+      query = query.or(`doc_no.ilike.%${safe}%,subject.ilike.%${safe}%,sender.ilike.%${safe}%`);
+    }
+
+    const { data, count, error } = await query;
+    if (error) {
+      toast('❌ ດຶງຂໍ້ມູນ Supabase ຜິດພາດ: ' + error.message);
+      return;
+    }
+
+    sbTotalDocs = count || 0;
+    docs = (data || []).map(mapDbRowToDoc);
+    render();
+    await refreshSupabaseStats();
+  }
+
+  async function connectSupabase(url, key) {
+    if (!url || !key || !window.supabase) return false;
+    try {
+      sbClient = window.supabase.createClient(url, key);
+      const { data: offData, error } = await sbClient.from('offices').select('*').order('office_id');
+      if (error) throw error;
+      if (Array.isArray(offData) && offData.length) {
+        officesList = offData;
+        populateOfficeSelectors();
+      }
+      const { data: userData } = await sbClient.from('system_users').select('*');
+      if (Array.isArray(userData) && userData.length) {
+        const mappedUsers = userData.map(u => ({
+          username: u.username,
+          password: u.password,
+          fullName: u.full_name,
+          role: u.role,
+          office_id: u.office_id
+        }));
+        localStorage.setItem('docSystemUsers', JSON.stringify(mappedUsers));
+        renderUsersTable();
+      }
+
+      updateSyncUI('online', '⚡ Supabase Cloud Connected (18 ແຂວງ / Server-Side Pagination)');
+      if ($('supabaseStatusText')) {
+        $('supabaseStatusText').textContent = `✅ ເຊື່ອມຕໍ່ Supabase ສຳເລັດ · ໜ່ວຍງານ: ${getActiveOfficeObj().office_name}`;
+        $('supabaseStatusText').style.color = 'var(--green)';
+      }
+      await loadSupabaseData(1);
+      return true;
+    } catch (e) {
+      sbClient = null;
+      if ($('supabaseStatusText')) {
+        $('supabaseStatusText').textContent = '❌ ເຊື່ອມຕໍ່ Supabase ບໍ່ສຳເລັດ: ' + e.message;
+        $('supabaseStatusText').style.color = 'var(--red)';
+      }
+      return false;
+    }
+  }
+
+  if ($('saveSupabaseBtn')) {
+    $('saveSupabaseBtn').onclick = async () => {
+      const url = $('supabaseUrlInput').value.trim();
+      const key = $('supabaseKeyInput').value.trim();
+      const officeId = $('defaultOfficeSelect').value;
+      if (!url || !key) return toast('ກະລຸນາປ້ອນ Supabase URL ແລະ Anon Key');
+      localStorage.setItem('docSupabaseCfg', JSON.stringify({ url, key }));
+      localStorage.setItem('docDefaultOfficeId', officeId);
+      populateOfficeSelectors();
+      if (await connectSupabase(url, key)) {
+        toast('⚡ ເຊື່ອມຕໍ່ Supabase ຮອງຮັບລະດັບແຂວງ/ເມືອງສຳເລັດ');
+      }
+    };
+  }
+
+  if ($('migrateToSupabaseBtn')) {
+    $('migrateToSupabaseBtn').onclick = async () => {
+      if (!sbClient) return toast('ກະລຸນາເຊື່ອມຕໍ່ Supabase ກ່ອນ');
+      const localDocs = await dbAll();
+      if (!localDocs.length) return toast('ບໍ່ມີເອກະສານໃນເຄື່ອງໃຫ້ໂອນ');
+      for (const item of localDocs) {
+        await syncDocToSupabase(item);
+      }
+      await loadSupabaseData(1);
+      toast(`🚀 ໂອນ ${localDocs.length} ເອກະສານຂຶ້ນ Supabase ສຳເລັດ`);
+    };
+  }
+
+  if ($('disconnectSupabaseBtn')) {
+    $('disconnectSupabaseBtn').onclick = () => {
+      localStorage.removeItem('docSupabaseCfg');
+      sbClient = null;
+      if ($('supabaseStatusText')) $('supabaseStatusText').textContent = '⚪ ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ';
+      refresh();
+      toast('ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ');
+    };
+  }
+
+  // ຄວບຄຸມປຸ່ມແບ່ງໜ້າ (Pagination) ແລະ ຕົວກອງ
+  if ($('prevPageBtn')) $('prevPageBtn').onclick = () => sbClient ? loadSupabaseData(currentPage - 1) : (currentPage--, render());
+  if ($('nextPageBtn')) $('nextPageBtn').onclick = () => sbClient ? loadSupabaseData(currentPage + 1) : (currentPage++, render());
+  if ($('filterOfficeScope')) $('filterOfficeScope').onchange = () => sbClient ? loadSupabaseData(1) : render();
+
+  let searchDebounce = null;
+  $('searchDocs').oninput = () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => {
+      currentPage = 1;
+      if (sbClient) loadSupabaseData(1);
+      else render();
+    }, 300);
+  };
+  $('filterStatus').onchange = () => {
+    currentPage = 1;
+    if (sbClient) loadSupabaseData(1);
+    else render();
+  };
+
+  // --- 12. Initialize App ---
   (async () => {
     try {
       db = await openDB();
       await refresh();
       loadSettings();
       loadCloudStorageCfg();
+      populateOfficeSelectors();
       renderLeaderCheckboxes();
       renderUsersTable();
       initReportFilters();
       applyAuthSession();
       $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
       $('docDate').value = new Date().toISOString().slice(0, 10);
+
+      const savedSb = JSON.parse(localStorage.getItem('docSupabaseCfg') || 'null');
+      if (savedSb?.url && savedSb?.key) {
+        if ($('supabaseUrlInput')) $('supabaseUrlInput').value = savedSb.url;
+        if ($('supabaseKeyInput')) $('supabaseKeyInput').value = savedSb.key;
+        await connectSupabase(savedSb.url, savedSb.key);
+        return;
+      }
 
       const isDisabled = localStorage.getItem('docFirebaseDisabled') === 'true';
       const savedFb = localStorage.getItem('docFirebaseConfig');
