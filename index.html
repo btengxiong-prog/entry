@@ -4302,6 +4302,13 @@
     docs = (data || []).map(mapDbRowToDoc);
     render();
     await refreshSupabaseStats();
+
+    if (sbTotalDocs === 0 && !qText && !st) {
+      const localCached = await dbAll();
+      if (localCached.length > 0) {
+        toast(`⚠️ ใน Supabase ຍັງມີ 0 ສະບັບ (ມີ ${localCached.length} ສະບັບໃນເຄື່ອງ — ກົດ "🚀 ໂອນຂໍ້ມູນເດີມຂຶ້ນ Supabase" ໃນໜ້າຕັ້ງຄ່າ)`);
+      }
+    }
   }
 
   async function connectSupabase(url, key) {
@@ -4438,7 +4445,9 @@
   (async () => {
     try {
       db = await openDB();
-      await refresh();
+      const savedUser = localStorage.getItem('docCurrentUser') || sessionStorage.getItem('docCurrentUser');
+      try { currentUser = savedUser ? JSON.parse(savedUser) : null; } catch { currentUser = null; }
+
       loadSettings();
       loadCloudStorageCfg();
       renderSubUnitTags();
@@ -4448,7 +4457,6 @@
       renderLeaderCheckboxes();
       renderUsersTable();
       initReportFilters();
-      applyAuthSession();
       $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
       $('docDate').value = new Date().toISOString().slice(0, 10);
 
@@ -4457,6 +4465,7 @@
         if ($('supabaseUrlInput')) $('supabaseUrlInput').value = savedSb.url;
         if ($('supabaseKeyInput')) $('supabaseKeyInput').value = savedSb.key;
         await connectSupabase(savedSb.url, savedSb.key);
+        await applyAuthSession();
         return;
       }
 
@@ -4469,7 +4478,10 @@
       }
       if (!isDisabled && activeCfg) {
         connectFirebaseRealtime(activeCfg);
+      } else {
+        await refresh();
       }
+      await applyAuthSession();
     } catch (e) {
       toast('ເປີດຖານຂໍ້ມູນບໍ່ສຳເລັດ: ' + e.message);
     }
