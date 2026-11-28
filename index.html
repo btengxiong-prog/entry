@@ -4299,6 +4299,11 @@
       if (Array.isArray(offData) && offData.length) {
         officesList = offData;
         populateOfficeSelectors();
+        if (typeof setupUserCreationCascade === 'function') setupUserCreationCascade();
+        if (typeof renderUsersTable === 'function') renderUsersTable();
+        if (offData.length < 100) {
+          toast('⚠️ ໃນ Supabase ຍັງມີບໍ່ຄົບ 148 ເມືອງ (ກະລຸນາ Run ຄຳສັ່ງ SQL ນຳເຂົ້າ 148 ເມືອງໃນ Supabase)');
+        }
       }
       const { data: userData } = await sbClient.from('system_users').select('*');
       if (Array.isArray(userData) && userData.length) {
