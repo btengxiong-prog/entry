@@ -515,24 +515,44 @@
         position: static !important;
         display: block !important;
         width: 100% !important;
+        height: 99.5vh !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #fff !important;
-        overflow: visible !important;
+        overflow: hidden !important;
       }
       body:not(.printing-report) .a4-sheet {
         box-shadow: none !important;
         margin: 0 !important;
         width: 100% !important;
         max-width: none !important;
-        height: 295mm !important;
+        height: 99.5vh !important;
         padding: 6mm 8mm !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
         overflow: hidden !important;
         page-break-after: avoid;
         break-after: avoid;
       }
       body:not(.printing-report) .slip-half {
-        height: 139mm !important;
+        flex: 1 1 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      body:not(.printing-report) .slip-table {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+      }
+      body:not(.printing-report) .slip-left-cell {
+        height: auto !important;
+        max-height: none !important;
+      }
+      body:not(.printing-report) .cut-line {
+        flex: 0 0 auto !important;
+        margin: 2.5mm 0 !important;
       }
 
       /* ໂໝດ 2: ພິມບົດລາຍງານສະຖິຕິເອກະສານ (ຟ້ອນ 12pt MS Word) */
