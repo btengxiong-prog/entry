@@ -158,9 +158,52 @@
       border: 1px solid #f2dfc8; padding: 12px; border-radius: 8px;
     }
     .toast {
-      position: fixed; right: 20px; bottom: 20px; background: #173e66; color: #fff;
-      padding: 13px 18px; border-radius: 9px; box-shadow: 0 6px 24px #0004;
-      display: none; z-index: 10000; max-width: 360px;
+      position: fixed; right: 20px; bottom: 20px;
+      background: linear-gradient(135deg, #102b4d, #1d548b); color: #fff;
+      padding: 13px 18px; border-radius: 11px; border-left: 4px solid var(--gold);
+      box-shadow: 0 10px 28px #0d233f45; font-weight: 600;
+      display: none; z-index: 10000; max-width: 380px;
+      animation: sysSlideUp .2s ease-out;
+    }
+
+    /* Custom System Dialog Modal */
+    .sys-dialog-overlay {
+      position: fixed; inset: 0; z-index: 9500;
+      background: rgba(13, 31, 51, 0.58); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .sys-dialog-overlay.open { display: flex; }
+    .sys-dialog-card {
+      width: 100%; max-width: 410px; background: #fff; border-radius: 16px;
+      padding: 24px 22px 20px; text-align: center;
+      box-shadow: 0 20px 50px rgba(10, 25, 47, 0.32);
+      border-top: 4px solid var(--blue);
+      animation: sysPopIn .18s cubic-bezier(.16, 1, .3, 1);
+    }
+    .sys-dialog-card.danger { border-top-color: var(--red); }
+    .sys-dialog-ico {
+      width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 12px;
+      display: grid; place-items: center; font-size: 26px;
+      background: #eaf2fc; color: var(--blue);
+    }
+    .sys-dialog-card.danger .sys-dialog-ico { background: #fdeeee; color: var(--red); }
+    .sys-dialog-title { margin: 0 0 6px; font-size: 17px; font-weight: 800; color: var(--navy); }
+    .sys-dialog-msg { margin: 0 0 16px; font-size: 13.5px; color: #4a5b6d; line-height: 1.65; }
+    .sys-dialog-input {
+      width: 100%; margin-bottom: 16px; padding: 10px 12px; font-size: 14px;
+      border: 1.5px solid #cbd8e6; border-radius: 9px; outline: none; text-align: left;
+    }
+    .sys-dialog-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #2463a618; }
+    .sys-dialog-actions { display: flex; gap: 10px; justify-content: center; }
+    .sys-dialog-actions .btn { flex: 1; padding: 10px 14px; border-radius: 9px; font-size: 13.5px; }
+    .btn.danger-solid { background: var(--red); color: #fff; border-color: var(--red); }
+    @keyframes sysPopIn {
+      from { opacity: 0; transform: scale(.93) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes sysSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .footer {
       margin-top: auto;
@@ -324,20 +367,21 @@
       gap: 6px; flex-wrap: wrap; font-weight: 400;
     }
     .slip-table tbody tr { height: 100%; }
-    .slip-table tbody td { height: 100%; }
+    .slip-table tbody td { height: 100%; padding: 4px 7px; }
     .slip-left-cell {
       display: flex; flex-direction: column; justify-content: space-between;
-      min-height: 76mm; height: 100%; gap: 6px;
+      height: 79mm; max-height: 79mm; gap: 4px;
     }
     .slip-comment-body {
-      white-space: pre-wrap; word-break: break-word; line-height: 1.48;
-      font-size: 12.5px; outline: none;
+      white-space: pre-wrap; word-break: break-word; line-height: 1.38;
+      font-size: 12px; outline: none; overflow: hidden;
     }
     .slip-sign-box {
-      align-self: flex-end; text-align: center; min-width: 55%;
-      font-size: 12.5px; line-height: 1.45; padding-bottom: 22px;
+      align-self: flex-end; text-align: center; min-width: 64%;
+      font-size: 11.5px; line-height: 1.35; margin-top: auto;
+      padding-top: 2px; outline: none;
     }
-    .slip-sign-date { outline: none; }
+    .slip-sign-space { height: 24px; }
     .cut-line {
       position: relative; border-top: 1.5px dashed #000; width: 100%; margin: 1.5mm 0; height: 0;
     }
@@ -1118,6 +1162,20 @@
   </form>
 </div>
 
+<!-- ປ໋ອບອັບຢືນຢັນ ແລະ ປ້ອນຂໍ້ມູນຂອງລະບົບ -->
+<div class="sys-dialog-overlay" id="sysDialogModal">
+  <div class="sys-dialog-card" id="sysDialogCard">
+    <div class="sys-dialog-ico" id="sysDialogIco">❓</div>
+    <h3 class="sys-dialog-title" id="sysDialogTitle">ຢືນຢັນການດຳເນີນການ</h3>
+    <p class="sys-dialog-msg" id="sysDialogMsg"></p>
+    <input class="sys-dialog-input" id="sysDialogInput" style="display:none;">
+    <div class="sys-dialog-actions">
+      <button type="button" class="btn" id="sysDialogCancelBtn">ຍົกເລີກ</button>
+      <button type="button" class="btn primary" id="sysDialogOkBtn">ຢືນຢັນ</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1127,7 +1185,7 @@
   const DB_NAME = 'LaoIncomingDocsDB', STORE = 'documents';
   let selectedFile = null, docs = [], db;
 
-  // --- 1. Helpers & Formatting ---
+  // --- 1. Helpers, Custom System Popups & Formatting ---
   function toast(msg) {
     const t = $('toast');
     t.textContent = msg;
@@ -1135,6 +1193,58 @@
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => t.style.display = 'none', 3600);
   }
+
+  function showSysDialog({ title = 'ຢືນຢັນການດຳເນີນການ', msg = '', icon = '❓', danger = false, okText = 'ຢືນຢັນ', isPrompt = false, defaultValue = '' }) {
+    return new Promise(resolve => {
+      const modal = $('sysDialogModal');
+      const card = $('sysDialogCard');
+      const input = $('sysDialogInput');
+      const okBtn = $('sysDialogOkBtn');
+      const cancelBtn = $('sysDialogCancelBtn');
+
+      card.className = 'sys-dialog-card' + (danger ? ' danger' : '');
+      $('sysDialogIco').textContent = icon;
+      $('sysDialogTitle').textContent = title;
+      $('sysDialogMsg').textContent = msg;
+      okBtn.textContent = okText;
+      okBtn.className = 'btn ' + (danger ? 'danger-solid' : 'primary');
+
+      if (isPrompt) {
+        input.style.display = 'block';
+        input.value = defaultValue;
+      } else {
+        input.style.display = 'none';
+        input.value = '';
+      }
+
+      const close = val => {
+        modal.classList.remove('open');
+        document.removeEventListener('keydown', onKey);
+        resolve(val);
+      };
+
+      const onKey = e => {
+        if (e.key === 'Escape') close(isPrompt ? null : false);
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          close(isPrompt ? input.value : true);
+        }
+      };
+
+      okBtn.onclick = () => close(isPrompt ? input.value : true);
+      cancelBtn.onclick = () => close(isPrompt ? null : false);
+      modal.onclick = e => { if (e.target === modal) close(isPrompt ? null : false); };
+      document.addEventListener('keydown', onKey);
+
+      modal.classList.add('open');
+      setTimeout(() => (isPrompt ? input.focus() : okBtn.focus()), 30);
+    });
+  }
+
+  const uiConfirm = (msg, opts = {}) => showSysDialog({ msg, ...opts });
+  const uiPrompt = (title, defaultValue = '', msg = '') => showSysDialog({
+    title, msg, icon: '✏️', okText: 'ບັນທຶກ', isPrompt: true, defaultValue
+  });
 
   const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtDate = s => {
@@ -1354,11 +1464,11 @@
 
   const setCheckedLeaders = (arr = []) => renderLeaderCheckboxes(arr);
 
-  window.editLeaderItem = idx => {
+  window.editLeaderItem = async idx => {
     const list = getLeadersList();
     const oldName = list[idx];
     if (!oldName) return;
-    const newName = prompt('ແກ້ໄຂຊື່ຄະນະນຳ:', oldName);
+    const newName = await uiPrompt('ແກ້ໄຂຊື່ຄະນະນຳ', oldName);
     if (newName === null) return;
     const trimmed = newName.trim();
     if (!trimmed) return toast('ກະລຸນາປ້ອນຊື່ໃຫ້ຖືກຕ້ອງ');
@@ -1371,11 +1481,11 @@
     toast('ແກ້ໄຂລາຍຊື່ສຳເລັດ');
   };
 
-  window.deleteLeaderItem = idx => {
+  window.deleteLeaderItem = async idx => {
     const list = getLeadersList();
     const target = list[idx];
     if (!target) return;
-    if (!confirm(`ຢືນຢັນລຶບຊື່ "${target}" ອອກຈາກລາຍຊື່?`)) return;
+    if (!(await uiConfirm(`ທ່ານຕ້ອງການລຶບຊື່ "${target}" ອອກຈາກລາຍຊື່ຄະນະນຳບໍ?`, { title: 'ຢືນຢັນການລຶບລາຍຊື່', icon: '🗑️', danger: true, okText: 'ລຶບລາຍຊື່' }))) return;
     const checked = getCheckedLeaders().filter(n => n !== target);
     list.splice(idx, 1);
     saveLeadersList(list);
@@ -1576,11 +1686,10 @@
 
     const s = getSettings();
     const buildFallbackDraft = () => [
-      `ຮຽນ: ທ່ານ ຫົວໜ້າພະແນກ (ຄະນະນຳພະແນກ) ທີ່ເຄົາລົບ.`,
-      `ອີງຕາມ: ${$('docType').value || 'ເອກະສານ'} ເລກທີ ${$('docNo').value || '...'} ລົງວັນທີ ${fmtDate($('docDate').value)} ຂອງ ${$('docSender').value || 'ພາກສ່ວນທີ່ກ່ຽວຂ້ອງ'} ເລື່ອງ “${$('docSubject').value || '...'}”.`,
-      `ເນື້ອໃນໂດຍຫຍໍ້: ${($('docSummary').value || cleanText.slice(0, 250)).replace(/\n+/g, ' ')}`,
-      `ຂໍ້ສະເໜີ: ຫ້ອງການພະແນກ ຂໍຮຽນສະເໜີມາຍັງຄະນະນຳພະແນກ ພິຈາລະນາໃຫ້ທິດຊີ້ນຳ ແລະ ມອບໝາຍໃຫ້ຂະແໜງການທີ່ກ່ຽວຂ້ອງ ຄົ້ນຄວ້າຈັດຕັ້ງປະຕິບັດຕາມເນື້ອໃນເອກະສານດັ່ງກ່າວ.`,
-      `ຈຶ່ງຮຽນສະເໜີມາເພື່ອພິຈາລະນາ ແລະ ໃຫ້ທິດຊີ້ນຳດ້ວຍ.`
+      `ຮຽນ: ຄະນະນຳພະແນກ ທີ່ເຄົາລົບ.`,
+      `- ອີງຕາມ ${$('docType').value || 'ໜັງສື'} ເລກທີ ${$('docNo').value || '...'} ລົງວັນທີ ${fmtDate($('docDate').value)} ຂອງ ${$('docSender').value || 'ພາກສ່ວນກ່ຽວຂ້ອງ'} ເລື່ອງ “${$('docSubject').value || '...'}”.`,
+      `- ເນື້ອໃນສຳຄັນ: ${($('docSummary').value || cleanText.slice(0, 140)).replace(/\s+/g, ' ').slice(0, 150)}...`,
+      `- ຂໍ້ສະເໜີ: ສະເໜີຄະນະນຳພະແນກພິຈາລະນາຊີ້ນຳ ແລະ ມອບໝາຍໃຫ້ຂະແໜງການທີ່ກ່ຽວຂ້ອງຈັດຕັ້ງປະຕິບັດ.`
     ].join('\n');
 
     if (!s.geminiKey && !s.groqKey) {
@@ -1589,19 +1698,19 @@
       return;
     }
 
-    $('progressText').textContent = '🤖 AI ກຳລັງອ່ານ ແລະ ຂຽນເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກ...';
-    $('docComment').value = '⏳ AI ກຳລັງວິເຄາະເອກະສານ ແລະ ຮ່າງເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກ...';
+    $('progressText').textContent = '🤖 AI ກຳລັງກັ່ນຕອງເນື້ອໃນຫຍໍ້ສະເໜີຄະນະນຳພະແນກ...';
+    $('docComment').value = '⏳ AI ກຳລັງກັ່ນຕອງເນື້ອໃນຫຍໍ້ສະເໜີຄະນະນຳພະແນກ...';
 
-    const prompt = `ຈາກເນື້ອໃນເອກະສານຂາເຂົ້ານີ້ ໃຫ້ສະກັດຂໍ້ມູນ ແລະ ຂຽນເນື້ອໃນຂໍຄຳເຫັນສະເໜີຄະນະນຳພະແນກ ເພື່ອຊີ້ນຳການຈັດຕັ້ງປະຕິບັດ ໂດຍຕອບກັບເປັນ JSON ຢ່າງດຽວຕາມໂຄງສ້າງນີ້:
+    const prompt = `ຈາກເນື້ອໃນເອກະສານຂາເຂົ້ານີ້ ໃຫ້ສະກັດຂໍ້ມູນ ແລະ ຂຽນຄຳເຫັນສະເໜີຄະນະນຳພະແນກແບບຫຍໍ້ທີ່ສຸດ ເພື່ອພິມໃສ່ໃບຕິດຕາມເອກະສານຂະໜາດເຄິ່ງໜ້າ A4 ໂດຍຕອບກັບເປັນ JSON ຢ່າງດຽວຕາມໂຄງສ້າງນີ້:
 {
   "docNo": "ເລກທີໜັງສື (ຖ້າບໍ່ມີໃຫ້ວ່າງ)",
   "docDate": "ວັນທີໜັງສືຮູບແບບ YYYY-MM-DD (ຖ້າບໍ່ມີໃຫ້ວ່າງ)",
   "docType": "ເລືອກ 1 ຢ່າງຈາກ: ໜັງສືເຊີນ, ໜັງສືສະເໜີ, ໜັງສືແຈ້ງການ, ໜັງສືສັ່ງການ, ບົດລາຍງານ, ແຜນການ, ອື່ນໆ",
   "sender": "ຊື່ພາກສ່ວນ/ກະຊວງ/ພະແນກຜູ້ສົ່ງ",
   "subject": "ຫົວຂໍ້ເລື່ອງຂອງເອກະສານ",
-  "summary": "ສະຫຼຸບສາລະສຳຄັນຂອງເອກະສານໃຫ້ກະທັດຮັດ ຊັດເຈນ",
+  "summary": "ສະຫຼຸບສາລະສຳຄັນຂອງເອກະສານໃຫ້ກະທັດຮັດ",
   "deadline": "ກຳນົດເວລາຮູບແບບ YYYY-MM-DD (ຖ້າບໍ່ມີໃຫ້ວ່າງ)",
-  "leadershipDraft": "ຂຽນບົດສະເໜີຂໍຄຳເຫັນນຳຄະນະນຳພະແນກ ຕາມແບບແຜນລັດຖະການລາວ ປະກອບດ້ວຍ: 1) ຮຽນ ຄະນະນຳພະແນກ ທີ່ເຄົາລົບ 2) ອີງຕາມໜັງສືສະບັບດັ່ງກ່າວ 3) ສະຫຼຸບຈຸດປະສົງສຳຄັນ ແລະ 4) ຂໍ້ສະເໜີໃຫ້ຄະນະນຳພະແນກພິຈາລະນາຊີ້ນຳ ຫຼື ມອບໝາຍໃຫ້ຂະແໜງການທີ່ກ່ຽວຂ້ອງຈັດຕັ້ງປະຕິບັດ (ລະບຸວັນເວລາ ຫຼື ໜ້າວຽກສະເພາະໃຫ້ສອດຄ່ອງກັບເນື້ອໃນເອກະສານ)"
+  "leadershipDraft": "ຂຽນສະເໜີຄະນະນຳພະແນກໃຫ້ຫຍໍ້ທີ່ສຸດ ບໍ່ເກີນ 4 ແຖວ (ຄວາມຍາວລວມບໍ່ເກີນ 320 ຕົວອັກສອນ, ຫ້າມມີແຖວວ່າງຂັ້ນ) ຕາມຮູບແບບນີ້:\nຮຽນ: ຄະນະນຳພະແນກ ທີ່ເຄົາລົບ.\n- ອີງຕາມ [ປະເພດ/ເລກທີ/ວັນທີ/ພາກສ່ວນສົ່ງ] ກ່ຽວກັບ [ກັ່ນຕອງເອົາເນື້ອໃນຫຼັກ, ຈຸດປະສົງ, ວັນເວລາ ຫຼື ຕົວເລກສຳຄັນທີ່ສຸດມາຊີ້ແຈ້ງໃຫ້ຄະນະຮັບຊາບພາຍໃນ 1-2 ປະໂຫຍກສັ້ນໆ].\n- ຂໍ້ສະເໜີ: [ສະເໜີຄະນະນຳພິຈາລະນາຊີ້ນຳ ຫຼື ມອບໝາຍໃຫ້ຂະແໜງການໃດປະຕິບັດ ພາຍໃນ 1 ປະໂຫຍກສັ້ນໆ]."
 }`;
 
     try {
@@ -1621,7 +1730,8 @@
       if (info.subject) $('docSubject').value = info.subject;
       if (info.summary) $('docSummary').value = info.summary;
       if (info.deadline && /^\d{4}-\d{2}-\d{2}$/.test(info.deadline)) $('docDeadline').value = info.deadline;
-      $('docComment').value = info.leadershipDraft || buildFallbackDraft();
+      const compactDraft = (info.leadershipDraft || buildFallbackDraft()).replace(/\n{2,}/g, '\n').trim();
+      $('docComment').value = compactDraft;
 
       $('progressText').textContent = `✅ ສຳເລັດ! AI (${res.provider}) ໄດ້ອ່ານ ແລະ ຮ່າງເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກແລ້ວ`;
       toast('AI ຮ່າງເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກສຳເລັດ');
@@ -1786,7 +1896,8 @@
     purposes: ['ຂໍຄຳເຫັນຊີ້ນຳ'],
     leaders: [],
     comment: '',
-    signDateLine: ''
+    signDateLine: '',
+    signRoleLine: ''
   };
 
   const fmtSlashDate = s => {
@@ -1798,6 +1909,12 @@
   function buildDefaultSignDateLine(orgLevel) {
     const prefix = orgLevel === 'district' ? 'ຫ້ອງການ ສກມ' : 'ພະແນກ ສກຂ';
     return `${prefix}, ວັນທີ ${getTodaySlashDate()}`;
+  }
+
+  function buildDefaultSignRoleLine(orgLevel) {
+    return orgLevel === 'district'
+      ? 'ຫົວໜ້າ/ຮອງໜ່ວຍງານບໍລິຫານ-ການເງິນ'
+      : 'ຫົວໜ້າ/ຮອງຂະແໜງບໍລິຫານ-ການເງິນ';
   }
 
   function renderSlipHalf(halfIndex) {
@@ -1823,8 +1940,11 @@
     const leftCellHtml = `
       <div class="slip-left-cell">
         <div class="slip-comment-body" contenteditable="true" data-half="${halfIndex}" oninput="syncPrintComment(this)">${esc(printState.comment)}</div>
-        <div class="slip-sign-box">
-          <div class="slip-sign-date" contenteditable="true" data-half="${halfIndex}" oninput="syncPrintSignDate(this)">${esc(printState.signDateLine)}</div>
+        <div class="slip-sign-box" contenteditable="true" data-half="${halfIndex}" oninput="syncPrintSignBox(this)">
+          <div>${esc(printState.signDateLine)}</div>
+          <div style="font-weight:700;">${esc(printState.signRoleLine)}</div>
+          <div class="slip-sign-space"></div>
+          <div>........................................</div>
         </div>
       </div>`;
 
@@ -1913,11 +2033,10 @@
     if (otherEl) otherEl.innerText = printState.comment;
   };
 
-  window.syncPrintSignDate = el => {
-    printState.signDateLine = el.innerText;
+  window.syncPrintSignBox = el => {
     const otherHalf = el.dataset.half === '0' ? '1' : '0';
-    const otherEl = document.querySelector(`.slip-sign-date[data-half="${otherHalf}"]`);
-    if (otherEl) otherEl.innerText = printState.signDateLine;
+    const otherEl = document.querySelector(`.slip-sign-box[data-half="${otherHalf}"]`);
+    if (otherEl) otherEl.innerHTML = el.innerHTML;
   };
 
   function openPrintPreview(data, mode = 'tracking') {
@@ -1933,8 +2052,9 @@
       priorities: data.priority ? [data.priority] : ['ທຳມະດາ'],
       purposes: data.purpose ? [data.purpose] : ['ຂໍຄຳເຫັນຊີ້ນຳ'],
       leaders: Array.isArray(data.leaders) ? [...data.leaders] : [],
-      comment: data.comment || '',
-      signDateLine: buildDefaultSignDateLine(orgLevel)
+      comment: (data.comment || '').replace(/\n{2,}/g, '\n').trim(),
+      signDateLine: buildDefaultSignDateLine(orgLevel),
+      signRoleLine: buildDefaultSignRoleLine(orgLevel)
     };
     renderPrintSheet();
     $('printModal').classList.add('open');
@@ -1959,6 +2079,7 @@
     const orgLevel = $('printOrgLevel').value;
     printState.orgLevel = orgLevel;
     printState.signDateLine = buildDefaultSignDateLine(orgLevel);
+    printState.signRoleLine = buildDefaultSignRoleLine(orgLevel);
     savePrintPrefs(orgLevel);
     renderPrintSheet();
   };
@@ -1977,7 +2098,7 @@
     if (currentUser?.role !== 'admin' && currentUser?.role !== 'super_admin') {
       return toast('ສະເພາະ Admin ເທົ່ານັ້ນທີ່ສາມາດລົບເອກະສານໄດ້');
     }
-    if (!confirm('ຢືນຢັນລົບເອກະສານນີ້?')) return;
+    if (!(await uiConfirm('ທ່ານແນ່ໃຈບໍວ່າຕ້ອງການລົບເອກະສານສະບັບນີ້ອອກຈາກລະບົບ? (ບໍ່ສາມາດກູ້ຄືນໄດ້)', { title: 'ຢືນຢັນລົບເອກະສານ', icon: '🗑️', danger: true, okText: 'ລົບເອກະສານ' }))) return;
     await dbDelete(id);
     if (sbClient) {
       await sbClient.from('incoming_documents').delete().eq('id', id);
@@ -2418,7 +2539,7 @@
   };
 
   $('deleteAll').onclick = async () => {
-    if (!confirm('ຄຳເຕືອນ: ຈະລົບເອກະສານທັງໝົດອອກຈາກລະບົບ. ທ່ານແນ່ໃຈບໍ?')) return;
+    if (!(await uiConfirm('ຄຳເຕືອນ: ຂໍ້ມູນເອກະສານທັງໝົດຈະຖືກລົບອອກຈາກລະບົບຢ່າງຖາວອນ. ທ່ານແນ່ໃຈບໍ?', { title: 'ລົບຂໍ້ມູນທັງໝົດ', icon: '⚠️', danger: true, okText: 'ຢືນຢັນລົບທັງໝົດ' }))) return;
     await dbClear();
     if (rtdb) await rtdb.ref('incoming_documents').remove();
     await refresh();
@@ -2625,8 +2746,8 @@
   }
 
   if ($('disconnectFirebaseBtn')) {
-    $('disconnectFirebaseBtn').onclick = () => {
-      if (!confirm('ຕ້ອງການຕັດການເຊື່ອມຕໍ່ Firebase Realtime ໃນເຄື່ອງນີ້ບໍ?')) return;
+    $('disconnectFirebaseBtn').onclick = async () => {
+      if (!(await uiConfirm('ຕ້ອງການຕັດການເຊື່ອມຕໍ່ Firebase Realtime ໃນເຄື່ອງນີ້ບໍ?', { title: 'ຕັດການເຊື່ອມຕໍ່ Cloud', icon: '🔌', danger: true, okText: 'ຕັດການເຊື່ອມຕໍ່' }))) return;
       if (rtdb) {
         rtdb.ref('incoming_documents').off();
         rtdb.ref('incoming_leaders').off();
@@ -2835,11 +2956,11 @@
     `).join('');
   }
 
-  window.resetUserPass = idx => {
+  window.resetUserPass = async idx => {
     const list = getUsersList();
     const u = list[idx];
     if (!u) return;
-    const newPass = prompt(`ປ້ອນລະຫັດຜ່ານໃໝ່ສຳລັບ "${u.username}":`, u.password);
+    const newPass = await uiPrompt(`ປ່ຽນລະຫັດຜ່ານ: ${u.username}`, u.password, 'ປ້ອນລະຫັດຜ່ານໃໝ່ທີ່ຕ້ອງການກຳນົດ:');
     if (newPass === null) return;
     if (!newPass.trim()) return toast('ລະຫັດຜ່ານຫ້າມວ່າງ');
     list[idx].password = newPass.trim();
@@ -2848,7 +2969,7 @@
     toast('ປ່ຽນລະຫັດຜ່ານສຳເລັດ');
   };
 
-  window.deleteSystemUser = idx => {
+  window.deleteSystemUser = async idx => {
     const list = getUsersList();
     const target = list[idx];
     if (!target) return;
@@ -2856,7 +2977,7 @@
     if (target.role === 'admin' && adminCount <= 1) {
       return toast('⚠️ ບໍ່ສາມາດລົບບັນຊີ Admin ຄົນສຸດທ້າຍໄດ້');
     }
-    if (!confirm(`ຢືນຢັນລົບຜູ້ໃຊ້ "${target.username}"?`)) return;
+    if (!(await uiConfirm(`ທ່ານຕ້ອງການລົບບັນຊີຜູ້ໃຊ້ "${target.username}" ອອກຈາກລະບົບບໍ?`, { title: 'ຢືນຢັນລົບຜູ້ໃຊ້ງານ', icon: '🗑️', danger: true, okText: 'ລົບຜູ້ໃຊ້' }))) return;
     list.splice(idx, 1);
     saveUsersList(list);
     renderUsersTable();
@@ -2932,8 +3053,8 @@
   }
 
   if ($('logoutBtn')) {
-    $('logoutBtn').onclick = () => {
-      if (!confirm('ຕ້ອງການອອກຈາກລະບົບບໍ?')) return;
+    $('logoutBtn').onclick = async () => {
+      if (!(await uiConfirm('ທ່ານຕ້ອງການອອກຈາກລະບົບຈັດການເອກະສານບໍ?', { title: 'ອອກຈາກລະບົບ', icon: '🚪', danger: true, okText: 'ອອກຈາກລະບົບ' }))) return;
       localStorage.removeItem('docCurrentUser');
       sessionStorage.removeItem('docCurrentUser');
       currentUser = null;
