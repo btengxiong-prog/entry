@@ -152,6 +152,13 @@
     .muted { color: var(--muted); }
     .smalltext { font-size: 11px; line-height: 1.8; }
     .actions { display: flex; gap: 7px; flex-wrap: wrap; }
+    .action-select {
+      width: auto; min-width: 122px; padding: 6px 10px;
+      border-radius: 8px; border: 1px solid #bfd1e5;
+      background: #f4f8fd; color: var(--navy);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .action-select:hover { background: #e6effa; border-color: var(--blue); }
     .record-title { font-weight: 700; color: var(--navy); }
     .warn-box {
       margin-top: 15px; color: #b15d32; background: #fff8ee;
@@ -863,8 +870,10 @@
       <div class="report-official-head">
         <div class="nation">ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ</div>
         <div class="motto">ສັນຕິພາບ ເອກະລາດ ປະຊາທິປະໄຕ ເອກະພາບ ວັດທະນາຖາວອນ</div>
+        <div style="letter-spacing:1px; margin-top:-6px; margin-bottom:8px;">------------------</div>
+        <div id="reportOrgHeader" style="text-align:left; font-weight:700; font-size:12pt; line-height:1.45; margin-bottom:6px;"></div>
         <div class="rep-title" id="reportHeaderTitle">ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ</div>
-        <div class="smalltext muted" id="reportHeaderSub"></div>
+        <div class="smalltext" id="reportHeaderSub" style="color:#222; margin-top:4px;"></div>
       </div>
 
       <div class="cards">
@@ -1470,15 +1479,17 @@
               <div>📥 ຮັບ: <b>${esc(creator)}</b></div>
               <div class="muted">✏️ ຫຼ້າສຸດ: ${esc(editor)} (${editTime})</div>
             </td>
-            <td>
-              <div class="actions">
-                ${hasFile ? `<button class="btn small" style="background:#e8f1ff; color:var(--blue); border-color:#b8d4f5;" onclick="viewOriginalFile('${d.id}')">👁️ ໄຟລ໌</button>` : ''}
-                <button class="btn small" onclick="openAuditModal('${d.id}')" title="ເບິ່ງປະຫວັດການເຄື່ອນໄຫວ">📜</button>
-                <button class="btn small" onclick="editDoc('${d.id}')">ເບິ່ງ/ແກ້</button>
-                <button class="btn small gold" onclick="openPrintDoc('${d.id}', 'tracking')">🖨️ ພິມ</button>
-                <button class="btn small" onclick="analyzeDoc('${d.id}')">AI</button>
-                ${canDelete ? `<button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>` : ''}
-              </div>
+            <td style="white-space:nowrap;">
+              <select class="action-select" onchange="handleDocAction(this, '${d.id}')">
+                <option value="">⚙️ ຈັດການ...</option>
+                ${hasFile ? `<option value="file">👁️ ເປີດເບິ່ງໄຟລ໌ຕົ້ນສະບັບ</option>` : ''}
+                <option value="edit">✏️ ເບິ່ງ / ແກ້ໄຂຂໍ້ມູນ</option>
+                <option value="print_track">🖨️ ພິມໃບຕິດຕາມ</option>
+                <option value="print_liaison">🖨️ ພິມໃບກິດສຳພັນ</option>
+                <option value="ai">✨ AI ວິເຄາະເອກະສານ</option>
+                <option value="audit">📜 ປະຫວັດການເຄື່ອນໄຫວ</option>
+                ${canDelete ? `<option value="delete" style="color:#c44747;">🗑️ ລົບເອກະສານ</option>` : ''}
+              </select>
             </td>
           </tr>`;
         }).join('')
@@ -1528,6 +1539,19 @@
     updateAnalysisSource();
     if ($('page-reports')?.classList.contains('active')) renderReports();
   }
+
+  window.handleDocAction = (sel, id) => {
+    const act = sel.value;
+    sel.selectedIndex = 0;
+    if (!act) return;
+    if (act === 'file') return viewOriginalFile(id);
+    if (act === 'edit') return editDoc(id);
+    if (act === 'print_track') return openPrintDoc(id, 'tracking');
+    if (act === 'print_liaison') return openPrintDoc(id, 'liaison');
+    if (act === 'ai') return analyzeDoc(id);
+    if (act === 'audit') return openAuditModal(id);
+    if (act === 'delete') return removeDoc(id);
+  };
 
   // --- 4. Upload, File Reading & Form Handling ---
   const DEFAULT_LEADERS = ['ອິນທິ', 'ບຸນທະວີ', 'ຈັນທະວີ', 'ທອງພັນ'];
@@ -3235,7 +3259,10 @@
   function getUsersList() {
     try {
       const saved = JSON.parse(localStorage.getItem('docSystemUsers') || 'null');
-      const list = Array.isArray(saved) && saved.length ? saved : [...DEFAULT_USERS];
+      const list = Array.isArray(saved) && saved.length ? [...saved] : [...DEFAULT_USERS];
+      if (!list.some(u => normalizeRole(u.role) === 'super_admin')) {
+        list.unshift(DEFAULT_USERS[0]);
+      }
       const defaultOff = localStorage.getItem('docDefaultOfficeId') || 'P-XAY';
       return list.map(u => ({
         ...u,
@@ -3775,6 +3802,25 @@
       : mode === 'year'
         ? `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ ປະຈຳປີ ${year}`
         : `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າທັງໝົດໃນລະບົບ`;
+
+    if ($('reportOrgHeader')) {
+      const myOffice = typeof getActiveOfficeObj === 'function' ? getActiveOfficeObj() : { province_name: 'ແຂວງໄຊຍະບູລີ', office_name: 'ພະແນກສຶກສາທິການ ແລະ ກິລາແຂວງ' };
+      const selOffId = $('reportOfficeScope')?.value;
+      const targetOff = (selOffId && selOffId !== 'ALL' && selOffId !== 'ALL_PROVINCE')
+        ? officesList.find(o => o.office_id === selOffId) || myOffice
+        : myOffice;
+      const subUnit = $('reportSubUnitScope')?.value;
+      const orgTitle = targetOff.level === 'district'
+        ? `ຫ້ອງການສຶກສາທິການ ແລະ ກິລາ${targetOff.district_name || ''}`
+        : targetOff.level === 'ministry'
+          ? 'ກະຊວງສຶກສາທິການ ແລະ ກິລາ'
+          : 'ພະແນກສຶກສາທິການ ແລະ ກິລາແຂວງ';
+      $('reportOrgHeader').innerHTML = `
+        <div>${esc(targetOff.province_name || 'ແຂວງໄຊຍະບູລີ')}</div>
+        <div>${esc(orgTitle)}</div>
+        ${subUnit && subUnit !== 'ALL' ? `<div style="font-weight:400;">${esc(subUnit)}</div>` : ''}
+      `;
+    }
 
     $('reportHeaderTitle').textContent = titleText;
     $('reportHeaderSub').textContent = `${scopeSummaryText ? `ຂອບເຂດ: ${scopeSummaryText} · ` : ''}ສັງລວມວັນທີ: ${getTodaySlashDate()} · ຜູ້ສັງລວມ: ${getActorName()}`;
