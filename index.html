@@ -643,6 +643,10 @@
                 <option value="done">ສຳເລັດແລ້ວ</option>
               </select>
             </div>
+            <div class="field full">
+              <label id="docSubUnitLabel">ຂະແໜງ / ໜ່ວຍງານຮັບຜິດຊອບ</label>
+              <select id="docSubUnit"></select>
+            </div>
             <div class="field">
               <label>ລະດັບຄວາມດ່ວນ/ລັບ (ສຳລັບໃບຕິດຕາມ)</label>
               <select id="docPriority">
@@ -709,10 +713,10 @@
       <div class="panel">
         <div class="toolbar">
           <input id="searchDocs" placeholder="ຄົ້ນຫາເລກທີ, ເລື່ອງ, ຜູ້ສົ່ງ...">
-          <select id="filterOfficeScope" style="max-width:250px; display:none;">
-            <option value="ALL_PROVINCE">🏢 ທຸກເມືອງໃນແຂວງ (ລວມ)</option>
-          </select>
-          <select id="filterStatus" style="max-width:200px">
+          <select id="filterProvinceScope" style="max-width:210px; display:none;"></select>
+          <select id="filterOfficeScope" style="max-width:240px; display:none;"></select>
+          <select id="filterSubUnitScope" style="max-width:230px; display:none;"></select>
+          <select id="filterStatus" style="max-width:180px">
             <option value="">ທຸກສະຖານະ</option>
             <option value="wait">ລໍຖ້າພິຈາລະນາ</option>
             <option value="review">ກຳລັງດຳເນີນ</option>
@@ -723,7 +727,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>ເລກທີ / ວັນທີ</th><th>ເລື່ອງ</th><th>ຜູ້ສົ່ງ</th><th>ສະຖານະ</th><th>ຜູ້ຮັບ / ແກ້ໄຂຫຼ້າສຸດ</th><th>ຈັດການ</th></tr>
+              <tr><th>ເລກທີ / ວັນທີ</th><th>ເລື່ອງ</th><th>ໜ່ວຍງານ / ຂະແໜງ</th><th>ຜູ້ສົ່ງ</th><th>ສະຖານະ</th><th>ຜູ້ຮັບ / ແກ້ໄຂຫຼ້າສຸດ</th><th>ຈັດການ</th></tr>
             </thead>
             <tbody id="docsTable"></tbody>
           </table>
@@ -812,6 +816,18 @@
 
       <div class="panel no-print">
         <div class="toolbar" style="margin-bottom:0; align-items:flex-end;">
+          <div class="field" id="reportProvinceWrap" style="min-width:190px; display:none;">
+            <label>ຂອບເຂດແຂວງ</label>
+            <select id="reportProvinceScope"></select>
+          </div>
+          <div class="field" id="reportOfficeWrap" style="min-width:210px; display:none;">
+            <label>ຂອບເຂດພະແນກ / ເມືອງ</label>
+            <select id="reportOfficeScope"></select>
+          </div>
+          <div class="field" id="reportSubUnitWrap" style="min-width:210px; display:none;">
+            <label>ຂະແໜງ / ໜ່ວຍງານ</label>
+            <select id="reportSubUnitScope"></select>
+          </div>
           <div class="field" style="min-width:170px;">
             <label>ຮູບແບບລາຍງານ</label>
             <select id="reportPeriodType">
@@ -1059,9 +1075,32 @@
         </div>
       </div>
 
-      <div class="panel">
-        <h3>👥 ຈັດການຜູ້ໃຊ້ງານ ແລະ ສິດການເຂົ້າເຖິງ (Admin / ພະນັກງານຂາເຂົ້າ)</h3>
-        <p class="muted smalltext">ກຳນົດບັນຊີຜູ້ໃຊ້ສຳລັບເຂົ້າສູ່ລະບົບ (ຂໍ້ມູນບັນຊີຈະຊິ້ງທຸກເຄື່ອງຜ່ານ Firebase Realtime ອັດຕະໂນມັດ):</p>
+      <div class="panel" id="panelSubUnitsConfig">
+        <h3>🏢 ຈັດການລາຍຊື່ ຂະແໜງ (ຂັ້ນແຂວງ) ແລະ ໜ່ວຍງານ (ຂັ້ນເມືອງ)</h3>
+        <p class="muted smalltext">ກຳນົດລາຍຊື່ຂະແໜງສຳລັບພະແນກແຂວງ ແລະ ໜ່ວຍງານສຳລັບຫ້ອງການເມືອງ:</p>
+        <div class="split">
+          <div>
+            <strong style="color:var(--navy); font-size:13px;">📌 ຂະແໜງ (ສຳລັບຂັ້ນແຂວງ)</strong>
+            <div class="toolbar" style="margin-top:8px;">
+              <input id="newSectorInput" placeholder="ຊື່ຂະແໜງໃໝ່..." style="max-width:none; flex:1;">
+              <button type="button" class="btn small primary" id="addSectorBtn">＋ ເພີ່ມ</button>
+            </div>
+            <div id="sectorsTagList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          </div>
+          <div>
+            <strong style="color:var(--navy); font-size:13px;">📌 ໜ່ວຍງານ (ສຳລັບຂັ້ນເມືອງ)</strong>
+            <div class="toolbar" style="margin-top:8px;">
+              <input id="newUnitInput" placeholder="ຊື່ໜ່ວຍງານໃໝ່..." style="max-width:none; flex:1;">
+              <button type="button" class="btn small primary" id="addUnitBtn">＋ ເພີ່ມ</button>
+            </div>
+            <div id="unitsTagList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panelUsersConfig">
+        <h3>👥 ຈັດການຜູ້ໃຊ້ງານ ແລະ ສິດການເຂົ້າເຖິງ (4 ລະດັບ)</h3>
+        <p class="muted smalltext">1. Admin ໃຫຍ່ · 2. Admin ແຂວງ · 3. Admin ເມືອງ · 4. ຜູ້ນຳໃຊ້ທົ່ວໄປ (ປະຈຳຂະແໜງ / ໜ່ວຍງານ)</p>
         <div class="form-grid" style="margin-bottom:12px;">
           <div class="field">
             <label>ຊື່ຜູ້ໃຊ້ (Username)</label>
@@ -1073,28 +1112,38 @@
           </div>
           <div class="field">
             <label>ຊື່ ແລະ ນາມສະກຸນ / ຕຳແໜ່ງ</label>
-            <input id="newUserFullName" placeholder="ເຊັ່ນ: ທ່ານ ສົມພອນ (ຂາເຂົ້າ)">
+            <input id="newUserFullName" placeholder="ເຊັ່ນ: ທ່ານ ສົມພອນ">
           </div>
           <div class="field">
-            <label>ສິດການໃຊ້ງານ (Role)</label>
+            <label>ລະດັບສິດການໃຊ້ງານ (4 ລະດັບ)</label>
             <select id="newUserRole">
-              <option value="staff">ພະນັກງານຂາເຂົ້າ (ເຫັນສະເພາະໜ່ວຍງານຕົນ)</option>
-              <option value="admin">Admin ແຂວງ (ເຫັນທັງພະແນກແຂວງ &amp; ທຸກເມືອງໃນແຂວງ)</option>
-              <option value="super_admin">Super Admin ກະຊວງ (ເຫັນທົ່ວປະເທດ 18 ແຂວງ)</option>
+              <option value="staff">4. ຜູ້ນຳໃຊ້ທົ່ວໄປ (ປະຈຳຂະແໜງ / ໜ່ວຍງານ)</option>
+              <option value="district_admin">3. Admin ເມືອງ (ຄວບຄຸມທຸກໜ່ວຍງານໃນເມືອງ)</option>
+              <option value="province_admin">2. Admin ແຂວງ (ເຫັນທຸກເມືອງໃນແຂວງຕົນ)</option>
+              <option value="super_admin">1. Admin ໃຫຍ່ (ສິດສູງສຸດ - ທົ່ວປະເທດ)</option>
             </select>
           </div>
-          <div class="field full">
-            <label>ສັງກັດໜ່ວຍງານ (ແຂວງ / ເມືອງ)</label>
+          <div class="field">
+            <label>ສັງກັດແຂວງ</label>
+            <select id="newUserProvince"></select>
+          </div>
+          <div class="field">
+            <label>ສັງກັດພະແນກແຂວງ / ຫ້ອງການເມືອງ</label>
             <select id="newUserOffice"></select>
+          </div>
+          <div class="field full">
+            <label id="newUserSubUnitLabel">ສັງກັດ ຂະແໜງ / ໜ່ວຍງານ (ຖ້າມີ)</label>
+            <select id="newUserSubUnit"></select>
           </div>
         </div>
         <div class="actions" style="margin-bottom:14px;">
           <button type="button" class="btn primary" id="addUserBtn">＋ ເພີ່ມຜູ້ໃຊ້ງານ</button>
+          <button type="button" class="btn" id="cancelEditUserBtn" style="display:none;">✕ ຍົກເລີກການແກ້ໄຂ</button>
         </div>
         <div class="table-wrap">
-          <table style="min-width:620px;">
+          <table style="min-width:740px;">
             <thead>
-              <tr><th>ຊື່ຜູ້ໃຊ້ (Username)</th><th>ຊື່-ນາມສະກຸນ</th><th>ໜ່ວຍງານ</th><th>ສິດ (Role)</th><th>ຈັດການ</th></tr>
+              <tr><th>ຊື່ຜູ້ໃຊ້</th><th>ຊື່-ນາມສະກຸນ</th><th>ແຂວງ / ເມືອງ</th><th>ຂະແໜງ / ໜ່ວຍງານ</th><th>ສິດ (4 ລະດັບ)</th><th>ຈັດການ</th></tr>
             </thead>
             <tbody id="usersTableBody"></tbody>
           </table>
@@ -1194,8 +1243,9 @@
       <span>ຈື່ການເຂົ້າສູ່ລະບົບໃນເຄື່ອງນີ້</span>
     </label>
     <button type="submit" class="btn primary" style="width:100%; padding:11px; font-size:15px;">🔓 ເຂົ້າສູ່ລະບົບ</button>
-    <div class="smalltext muted" style="margin-top:14px; text-align:center; background:#f5f8fc; padding:8px; border-radius:8px;">
-      ບັນຊີເລີ່ມຕົ້ນ: <b>admin</b> / <b>1234</b> (Admin) ຫຼື <b>staff</b> / <b>1234</b> (ພະນັກງານຂາເຂົ້າ)
+    <div class="smalltext muted" style="margin-top:14px; text-align:center; background:#f5f8fc; padding:8px; border-radius:8px; line-height:1.7;">
+      ບັນຊີເລີ່ມຕົ້ນ: <b>superadmin</b> / <b>1234</b> (Admin ໃຫຍ່) · <b>admin</b> / <b>1234</b> (Admin ແຂວງ)<br>
+      <b>district</b> / <b>1234</b> (Admin ເມືອງ) · <b>staff</b> / <b>1234</b> (ຜູ້ນຳໃຊ້ທົ່ວໄປ)
     </div>
   </form>
 </div>
@@ -1333,31 +1383,35 @@
   document.querySelectorAll('.nav').forEach(n => n.onclick = () => showPage(n.dataset.page));
 
   function render() {
+    const scopedDocs = typeof getRoleScopedDocs === 'function' ? getRoleScopedDocs(docs) : docs;
     const month = new Date().toISOString().slice(0, 7);
-    const pending = docs.filter(d => d.status !== 'done');
+    const pending = scopedDocs.filter(d => d.status !== 'done');
 
-    $('stat-total').textContent = docs.length;
-    $('stat-wait').textContent = pending.length;
-    $('stat-done').textContent = docs.filter(d => d.status === 'done').length;
-    $('stat-month').textContent = docs.filter(d => (d.createdDate || '').startsWith(month)).length;
+    if (!sbClient) {
+      $('stat-total').textContent = scopedDocs.length;
+      $('stat-wait').textContent = pending.length;
+      $('stat-done').textContent = scopedDocs.filter(d => d.status === 'done').length;
+      $('stat-month').textContent = scopedDocs.filter(d => (d.createdDate || '').startsWith(month)).length;
+    }
 
     // ໜ້າຫຼັກ: ລາຍການຫຼ້າສຸດ
-    const recent = docs.slice(0, 5);
+    const recent = scopedDocs.slice(0, 5);
     $('recent').innerHTML = recent.length
       ? recent.map(d => `
           <div style="padding:10px 0;border-bottom:1px solid var(--line)">
             <div class="record-title">${esc(d.subject || d.fileName || 'ບໍ່ມີຫົວຂໍ້')}</div>
-            <div class="smalltext muted">${esc(d.docNo || 'ບໍ່ມີເລກທີ')} · ${fmtDate(d.docDate)} ${statusBadge(d.status)}</div>
+            <div class="smalltext muted">${esc(d.docNo || 'ບໍ່ມີເລກທີ')} · ${fmtDate(d.docDate)} ${d.sub_unit ? '· ' + esc(d.sub_unit) : ''} ${statusBadge(d.status)}</div>
           </div>`).join('')
       : '<div class="empty">ຍັງບໍ່ມີເອກະສານ</div>';
 
     // ໜ້າເອກະສານຂາເຂົ້າ
     const q = ($('searchDocs')?.value || '').toLowerCase();
     const st = $('filterStatus')?.value || '';
-    const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
+    const canDelete = typeof isAnyAdminRole === 'function' ? isAnyAdminRole() : (currentUser?.role === 'admin' || currentUser?.role === 'super_admin');
+    const uiFiltered = typeof applyUiScopeFiltersLocal === 'function' ? applyUiScopeFiltersLocal(scopedDocs, 'docs') : scopedDocs;
     const filtered = sbClient
       ? docs
-      : docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary, d.createdBy, d.updatedBy].join(' ').toLowerCase().includes(q));
+      : uiFiltered.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary, d.sub_unit, d.province_name, d.district_name, d.createdBy, d.updatedBy].join(' ').toLowerCase().includes(q));
 
     const totalItems = sbClient ? sbTotalDocs : filtered.length;
     const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
@@ -1380,6 +1434,8 @@
           const creator = d.createdBy || 'ບໍ່ລະບຸ';
           const editor = d.updatedBy || creator;
           const editTime = d.updatedAt ? fmtDateTime(d.updatedAt) : fmtDateTime(d.createdAt);
+          const officeObj = (typeof officesList !== 'undefined' ? officesList : []).find(o => o.office_id === d.office_id);
+          const officeLabel = officeObj ? officeObj.office_name : (d.district_name || d.province_name || '—');
           return `
           <tr>
             <td><b>${esc(d.docNo || '—')}</b><br><span class="muted">${fmtDate(d.docDate)}</span></td>
@@ -1387,6 +1443,10 @@
               ${esc(d.subject || d.fileName || '—')}<br>
               <span class="muted">${esc(d.docType || '')}</span>
               ${hasFile ? `<span style="display:inline-block; margin-left:6px; font-size:11px; color:var(--green); font-weight:700;">☁️ ມີໄຟລ໌</span>` : ''}
+            </td>
+            <td style="font-size:11.5px; line-height:1.5;">
+              <div>🏛️ <b>${esc(officeLabel)}</b></div>
+              ${d.sub_unit ? `<div style="color:var(--blue); font-weight:600;">📌 ${esc(d.sub_unit)}</div>` : '<div class="muted">— ທົ່ວໄປ —</div>'}
             </td>
             <td>${esc(d.sender || '—')}</td>
             <td>${statusBadge(d.status)}</td>
@@ -1401,17 +1461,17 @@
                 <button class="btn small" onclick="editDoc('${d.id}')">ເບິ່ງ/ແກ້</button>
                 <button class="btn small gold" onclick="openPrintDoc('${d.id}', 'tracking')">🖨️ ພິມ</button>
                 <button class="btn small" onclick="analyzeDoc('${d.id}')">AI</button>
-                ${isAdmin ? `<button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>` : ''}
+                ${canDelete ? `<button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>` : ''}
               </div>
             </td>
           </tr>`;
         }).join('')
-      : '<tr><td colspan="6" class="empty">ບໍ່ພົບເອກະສານ</td></tr>';
+      : '<tr><td colspan="7" class="empty">ບໍ່ພົບເອກະສານ</td></tr>';
 
     // ໜ້າຕິດຕາມວຽກ (ອັບເດດສະຖານະໄວ + ບັນທຶກຄຳເຫັນຜູ້ບໍລິຫານ)
     const fq = ($('searchFollow')?.value || '').toLowerCase();
     const showDone = $('showDoneFollow')?.checked || false;
-    const followList = docs.filter(d => (showDone || d.status !== 'done') && [d.docNo, d.subject, d.sender, d.comment].join(' ').toLowerCase().includes(fq));
+    const followList = scopedDocs.filter(d => (showDone || d.status !== 'done') && [d.docNo, d.subject, d.sender, d.sub_unit, d.comment].join(' ').toLowerCase().includes(fq));
 
     $('followTable').innerHTML = followList.length
       ? followList.map(d => `
@@ -1574,6 +1634,7 @@
     $('docStatus').value = 'wait';
     if ($('docPriority')) $('docPriority').value = 'ທຳມະດາ';
     if ($('docPurpose')) $('docPurpose').value = 'ຂໍຄຳເຫັນຊີ້ນຳ';
+    if ($('docSubUnit')) $('docSubUnit').value = currentUser?.sub_unit || '';
     setCheckedLeaders([]);
     $('saveBtn').dataset.edit = '';
   }
@@ -1831,12 +1892,14 @@
       }
 
       const activeOffice = getActiveOfficeObj();
+      const selectedSubUnit = $('docSubUnit')?.value || old.sub_unit || currentUser?.sub_unit || '';
       const record = {
         ...old,
         id,
         office_id: old.office_id || activeOffice.office_id,
         province_name: old.province_name || activeOffice.province_name,
         district_name: old.district_name || activeOffice.district_name,
+        sub_unit: selectedSubUnit,
         docNo: $('docNo').value.trim(),
         docDate: $('docDate').value,
         docType: $('docType').value,
@@ -1910,6 +1973,7 @@
     $('docStatus').value = d.status || 'wait';
     if ($('docPriority')) $('docPriority').value = d.priority || 'ທຳມະດາ';
     if ($('docPurpose')) $('docPurpose').value = d.purpose || 'ຂໍຄຳເຫັນຊີ້ນຳ';
+    if (typeof populateDocSubUnitSelect === 'function') populateDocSubUnitSelect(d.sub_unit || '');
     setCheckedLeaders(d.leaders || []);
     $('docComment').value = d.comment || '';
   };
@@ -2137,7 +2201,7 @@
   };
 
   window.removeDoc = async id => {
-    if (currentUser?.role !== 'admin' && currentUser?.role !== 'super_admin') {
+    if (!isAnyAdminRole()) {
       return toast('ສະເພາະ Admin ເທົ່ານັ້ນທີ່ສາມາດລົບເອກະສານໄດ້');
     }
     if (!(await uiConfirm('ທ່ານແນ່ໃຈບໍວ່າຕ້ອງການລົບເອກະສານສະບັບນີ້ອອກຈາກລະບົບ? (ບໍ່ສາມາດກູ້ຄືນໄດ້)', { title: 'ຢືນຢັນລົບເອກະສານ', icon: '🗑️', danger: true, okText: 'ລົບເອກະສານ' }))) return;
@@ -2965,18 +3029,150 @@
     };
   }
 
-  // --- 9. ລະບົບເຂົ້າສູ່ລະບົບ ແລະ ແຍກສິດຜູ້ໃຊ້ (Admin & ພະນັກງານຂາເຂົ້າ) ---
+  // --- 9. ລະບົບເຂົ້າສູ່ລະບົບ ແລະ ແຍກສິດ 4 ລະດັບ + ຂະແໜງ (ແຂວງ) / ໜ່ວຍງານ (ເມືອງ) ---
+  const DEFAULT_SECTORS = [
+    'ຂະແໜງບໍລິຫານ-ການເງິນ',
+    'ຂະແໜງຈັດຕັ້ງ-ພະນັກງານ',
+    'ຂະແໜງແຜນການ-ການຮ່ວມມື',
+    'ຂະແໜງສາມັນສຶກສາ',
+    'ຂະແໜງອະນຸບານ-ປະຖົມສຶກສາ',
+    'ຂະແໜງມັດທະຍົມສຶກສາ',
+    'ຂະແໜງອາຊີວະສຶກສາ-ການສຶກສາຊັ້ນສູງ',
+    'ຂະແໜງກິລາ-ກາຍະກຳ',
+    'ຂະແໜງກວດກາ'
+  ];
+
+  const DEFAULT_UNITS = [
+    'ໜ່ວຍງານບໍລິຫານ-ການເງິນ',
+    'ໜ່ວຍງານຈັດຕັ້ງ-ພະນັກງານ',
+    'ໜ່ວຍງານແຜນການ-ສະຖິຕິ',
+    'ໜ່ວຍງານອະນຸບານ-ປະຖົມສຶກສາ',
+    'ໜ່ວຍງານມັດທະຍົມສຶກສາ',
+    'ໜ່ວຍງານກິລາ-ພະລະສຶກສາ',
+    'ໜ່ວຍງານກວດກາ'
+  ];
+
   const DEFAULT_USERS = [
-    { username: 'admin', password: '1234', fullName: 'ຜູ້ບໍລິຫານລະບົບ (Admin)', role: 'admin', office_id: 'P-XAY' },
-    { username: 'staff', password: '1234', fullName: 'ພະນັກງານຮັບເອກະສານຂາເຂົ້າ', role: 'staff', office_id: 'P-XAY' }
+    { username: 'superadmin', password: '1234', fullName: 'Admin ໃຫຍ່ (ສູນກາງ)', role: 'super_admin', office_id: 'MIN-EDU', sub_unit: '' },
+    { username: 'admin', password: '1234', fullName: 'Admin ແຂວງໄຊຍະບູລີ', role: 'province_admin', office_id: 'P-XAY', sub_unit: '' },
+    { username: 'district', password: '1234', fullName: 'Admin ເມືອງໄຊຍະບູລີ', role: 'district_admin', office_id: 'D-XAY-01', sub_unit: '' },
+    { username: 'staff', password: '1234', fullName: 'ຜູ້ນຳໃຊ້ທົ່ວໄປ (ຂະແໜງບໍລິຫານ)', role: 'staff', office_id: 'P-XAY', sub_unit: 'ຂະແໜງບໍລິຫານ-ການເງິນ' }
   ];
 
   let currentUser = null;
 
+  const normalizeRole = r => (r === 'admin' ? 'province_admin' : (r || 'staff'));
+  const isAnyAdminRole = (u = currentUser) => ['super_admin', 'province_admin', 'district_admin'].includes(normalizeRole(u?.role));
+
+  function getSubUnitConfig() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('docSubUnitConfig') || 'null');
+      return {
+        sectors: Array.isArray(saved?.sectors) && saved.sectors.length ? saved.sectors : [...DEFAULT_SECTORS],
+        units: Array.isArray(saved?.units) && saved.units.length ? saved.units : [...DEFAULT_UNITS]
+      };
+    } catch {
+      return { sectors: [...DEFAULT_SECTORS], units: [...DEFAULT_UNITS] };
+    }
+  }
+
+  function saveSubUnitConfig(cfg) {
+    localStorage.setItem('docSubUnitConfig', JSON.stringify(cfg));
+    if (rtdb) {
+      rtdb.ref('incoming_subunit_config').set(cfg).catch(err => console.warn('Sync subunits error:', err));
+    }
+  }
+
+  function renderSubUnitTags() {
+    const cfg = getSubUnitConfig();
+    if ($('sectorsTagList')) {
+      $('sectorsTagList').innerHTML = cfg.sectors.map((name, i) => `
+        <span class="status review" style="display:inline-flex; align-items:center; gap:6px; font-size:12px;">
+          ${esc(name)}
+          <button type="button" onclick="removeSubUnitItem('sectors', ${i})" style="border:0; background:transparent; color:var(--red); cursor:pointer; font-weight:700; padding:0;">✕</button>
+        </span>`).join('');
+    }
+    if ($('unitsTagList')) {
+      $('unitsTagList').innerHTML = cfg.units.map((name, i) => `
+        <span class="status done" style="display:inline-flex; align-items:center; gap:6px; font-size:12px;">
+          ${esc(name)}
+          <button type="button" onclick="removeSubUnitItem('units', ${i})" style="border:0; background:transparent; color:var(--red); cursor:pointer; font-weight:700; padding:0;">✕</button>
+        </span>`).join('');
+    }
+  }
+
+  window.removeSubUnitItem = async (type, idx) => {
+    const cfg = getSubUnitConfig();
+    const target = cfg[type]?.[idx];
+    if (!target) return;
+    if (!(await uiConfirm(`ຕ້ອງການລຶບ "${target}" ອອກຈາກລາຍຊື່ບໍ?`, { title: 'ຢືນຢັນການລຶບ', icon: '🗑️', danger: true, okText: 'ລຶບ' }))) return;
+    cfg[type].splice(idx, 1);
+    saveSubUnitConfig(cfg);
+    renderSubUnitTags();
+    if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+    toast('ລຶບລາຍຊື່ສຳເລັດ');
+  };
+
+  if ($('addSectorBtn')) {
+    $('addSectorBtn').onclick = () => {
+      const val = ($('newSectorInput').value || '').trim();
+      if (!val) return toast('ກະລຸນາປ້ອນຊື່ຂະແໜງ');
+      const cfg = getSubUnitConfig();
+      if (cfg.sectors.includes(val)) return toast('ມີຂະແໜງນີ້ແລ້ວ');
+      cfg.sectors.push(val);
+      saveSubUnitConfig(cfg);
+      $('newSectorInput').value = '';
+      renderSubUnitTags();
+      if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+      toast(`✅ ເພີ່ມ "${val}" ສຳເລັດ`);
+    };
+  }
+
+  if ($('addUnitBtn')) {
+    $('addUnitBtn').onclick = () => {
+      const val = ($('newUnitInput').value || '').trim();
+      if (!val) return toast('ກະລຸນາປ້ອນຊື່ໜ່ວຍງານ');
+      const cfg = getSubUnitConfig();
+      if (cfg.units.includes(val)) return toast('ມີໜ່ວຍງານນີ້ແລ້ວ');
+      cfg.units.push(val);
+      saveSubUnitConfig(cfg);
+      $('newUnitInput').value = '';
+      renderSubUnitTags();
+      if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+      toast(`✅ ເພີ່ມ "${val}" ສຳເລັດ`);
+    };
+  }
+
+  function getSubUnitsForOffice(officeId) {
+    const off = (typeof officesList !== 'undefined' ? officesList : []).find(o => o.office_id === officeId);
+    const cfg = getSubUnitConfig();
+    if (!off) return [...cfg.sectors, ...cfg.units];
+    return off.level === 'district' ? cfg.units : cfg.sectors;
+  }
+
+  function populateDocSubUnitSelect(preferVal = '') {
+    const sel = $('docSubUnit');
+    const lbl = $('docSubUnitLabel');
+    if (!sel) return;
+    const activeOffice = typeof getActiveOfficeObj === 'function' ? getActiveOfficeObj() : { level: 'province', office_id: 'P-XAY' };
+    const isDist = activeOffice.level === 'district';
+    if (lbl) lbl.textContent = isDist ? 'ໜ່ວຍງານຮັບຜິດຊອບ (ຂັ້ນເມືອງ)' : 'ຂະແໜງຮັບຜິດຊອບ (ຂັ້ນແຂວງ)';
+
+    const list = getSubUnitsForOffice(activeOffice.office_id);
+    const defaultVal = preferVal || currentUser?.sub_unit || '';
+    sel.innerHTML = `<option value="">-- ບໍ່ລະບຸ / ຫ້ອງການລວມ --</option>` +
+      list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if (defaultVal && !list.includes(defaultVal)) {
+      sel.innerHTML += `<option value="${esc(defaultVal)}">${esc(defaultVal)}</option>`;
+    }
+    sel.value = defaultVal;
+  }
+
   function getUsersList() {
     try {
       const saved = JSON.parse(localStorage.getItem('docSystemUsers') || 'null');
-      return Array.isArray(saved) && saved.length ? saved : [...DEFAULT_USERS];
+      const list = Array.isArray(saved) && saved.length ? saved : [...DEFAULT_USERS];
+      return list.map(u => ({ ...u, role: normalizeRole(u.role), sub_unit: u.sub_unit || '' }));
     } catch {
       return [...DEFAULT_USERS];
     }
@@ -2992,36 +3188,177 @@
         username: u.username,
         password: u.password,
         full_name: u.fullName || u.username,
-        role: u.role || 'staff',
-        office_id: u.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY'
+        role: normalizeRole(u.role),
+        office_id: u.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY',
+        sub_unit: u.sub_unit || ''
       }));
       await sbClient.from('system_users').upsert(rows, { onConflict: 'username' });
     }
   }
 
+  function setupUserCreationCascade(editingUser = null) {
+    const provSel = $('newUserProvince');
+    const offSel = $('newUserOffice');
+    const subSel = $('newUserSubUnit');
+    const roleSel = $('newUserRole');
+    if (!provSel || !offSel || !subSel) return;
+
+    const myRole = normalizeRole(currentUser?.role || 'super_admin');
+    const myOffice = typeof getActiveOfficeObj === 'function' ? getActiveOfficeObj() : { province_name: 'ແຂວງໄຊຍະບູລີ', office_id: 'P-XAY' };
+
+    // ຈຳກັດຕົວເລືອກ Role ຕາມສິດຂອງຜູ້ສ້າງ
+    if (roleSel) {
+      Array.from(roleSel.options).forEach(opt => {
+        if (myRole === 'province_admin') {
+          opt.disabled = opt.value === 'super_admin';
+        } else if (myRole === 'district_admin') {
+          opt.disabled = opt.value === 'super_admin' || opt.value === 'province_admin';
+        } else {
+          opt.disabled = false;
+        }
+      });
+      if (editingUser) roleSel.value = normalizeRole(editingUser.role);
+      else if (roleSel.options[roleSel.selectedIndex]?.disabled) roleSel.value = 'staff';
+    }
+
+    const allOffices = typeof officesList !== 'undefined' ? officesList : [];
+    const provinces = Array.from(new Set(allOffices.map(o => o.province_name)));
+    const allowedProvinces = myRole === 'super_admin' ? provinces : [myOffice.province_name];
+
+    provSel.innerHTML = allowedProvinces.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    if (editingUser) {
+      const uOff = allOffices.find(o => o.office_id === editingUser.office_id);
+      if (uOff && allowedProvinces.includes(uOff.province_name)) provSel.value = uOff.province_name;
+    } else if (allowedProvinces.includes(myOffice.province_name)) {
+      provSel.value = myOffice.province_name;
+    }
+
+    const refreshOfficesByProv = () => {
+      const selProv = provSel.value;
+      let provOffices = allOffices.filter(o => o.province_name === selProv);
+      if (myRole === 'district_admin') {
+        provOffices = provOffices.filter(o => o.office_id === myOffice.office_id);
+      }
+      offSel.innerHTML = provOffices.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)}</option>`).join('');
+      if (editingUser && provOffices.some(o => o.office_id === editingUser.office_id)) {
+        offSel.value = editingUser.office_id;
+      } else if (provOffices.some(o => o.office_id === myOffice.office_id)) {
+        offSel.value = myOffice.office_id;
+      }
+      refreshSubUnitsByOff();
+    };
+
+    const refreshSubUnitsByOff = () => {
+      const oid = offSel.value;
+      const offObj = allOffices.find(o => o.office_id === oid);
+      const isDist = offObj?.level === 'district';
+      if ($('newUserSubUnitLabel')) {
+        $('newUserSubUnitLabel').textContent = isDist ? 'ສັງກັດ ໜ່ວຍງານ (ຂັ້ນເມືອງ)' : 'ສັງກັດ ຂະແໜງ (ຂັ້ນແຂວງ)';
+      }
+      const list = getSubUnitsForOffice(oid);
+      subSel.innerHTML = `<option value="">-- ທຸກ${isDist ? 'ໜ່ວຍງານ' : 'ຂະແໜງ'} (ລະດັບຫ້ອງການ/ພະແນກ) --</option>` +
+        list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (editingUser?.sub_unit) {
+        if (!list.includes(editingUser.sub_unit)) {
+          subSel.innerHTML += `<option value="${esc(editingUser.sub_unit)}">${esc(editingUser.sub_unit)}</option>`;
+        }
+        subSel.value = editingUser.sub_unit;
+      }
+    };
+
+    provSel.onchange = refreshOfficesByProv;
+    offSel.onchange = refreshSubUnitsByOff;
+    refreshOfficesByProv();
+  }
+
   function renderUsersTable() {
     const tbody = $('usersTableBody');
     if (!tbody) return;
-    const list = getUsersList();
-    const roleLabel = r => r === 'super_admin' ? '🇱🇦 Super Admin' : r === 'admin' ? '👑 Admin ແຂວງ' : '👤 ພະນັກງານຂາເຂົ້າ';
-    tbody.innerHTML = list.map((u, idx) => {
-      const offObj = (typeof officesList !== 'undefined' ? officesList : []).find(o => o.office_id === u.office_id);
-      const offText = offObj ? offObj.office_name : (u.office_id || 'P-XAY');
+    const allList = getUsersList();
+    const myRole = normalizeRole(currentUser?.role || 'super_admin');
+    const myOffice = typeof getActiveOfficeObj === 'function' ? getActiveOfficeObj() : { province_name: 'ແຂວງໄຊຍະບູລີ', office_id: 'P-XAY' };
+    const allOffices = typeof officesList !== 'undefined' ? officesList : [];
+
+    // ກັ່ນຕອງລາຍຊື່ຜູ້ໃຊ້ຕາມຂອບເຂດສິດຂອງ Admin ແຕ່ລະລະດັບ
+    const visibleList = allList.map((u, idx) => ({ u, idx })).filter(({ u }) => {
+      if (myRole === 'super_admin') return true;
+      const uOff = allOffices.find(o => o.office_id === u.office_id);
+      if (myRole === 'province_admin') {
+        return uOff?.province_name === myOffice.province_name && normalizeRole(u.role) !== 'super_admin';
+      }
+      if (myRole === 'district_admin') {
+        return u.office_id === myOffice.office_id && ['district_admin', 'staff'].includes(normalizeRole(u.role));
+      }
+      return false;
+    });
+
+    const roleLabel = r => {
+      const nr = normalizeRole(r);
+      if (nr === 'super_admin') return '1. 👑 Admin ໃຫຍ່';
+      if (nr === 'province_admin') return '2. 🏢 Admin ແຂວງ';
+      if (nr === 'district_admin') return '3. 🏛️ Admin ເມືອງ';
+      return '4. 👤 ຜູ້ນຳໃຊ້ທົ່ວໄປ';
+    };
+
+    tbody.innerHTML = visibleList.map(({ u, idx }) => {
+      const offObj = allOffices.find(o => o.office_id === u.office_id);
+      const offText = offObj ? `${offObj.office_name} (${offObj.province_name})` : (u.office_id || 'P-XAY');
+      const isAdminBadge = normalizeRole(u.role) !== 'staff';
       return `
       <tr>
         <td><b>${esc(u.username)}</b></td>
         <td>${esc(u.fullName || '—')}</td>
         <td class="smalltext">${esc(offText)}</td>
-        <td><span class="status ${u.role !== 'staff' ? 'done' : 'review'}">${roleLabel(u.role)}</span></td>
+        <td class="smalltext">${u.sub_unit ? `<b>${esc(u.sub_unit)}</b>` : '<span class="muted">ທຸກຂະແໜງ/ໜ່ວຍງານ</span>'}</td>
+        <td><span class="status ${isAdminBadge ? 'done' : 'review'}">${roleLabel(u.role)}</span></td>
         <td>
           <div class="actions">
-            <button type="button" class="btn small" onclick="resetUserPass(${idx})">🔑 ປ່ຽນລະຫັດ</button>
+            <button type="button" class="btn small" onclick="editSystemUser(${idx})">✏️ ແກ້ສິດ</button>
+            <button type="button" class="btn small" onclick="resetUserPass(${idx})">🔑 ລະຫັດ</button>
             <button type="button" class="btn small danger" onclick="deleteSystemUser(${idx})">ລົບ</button>
           </div>
         </td>
       </tr>`;
     }).join('');
   }
+
+  let editingUserIndex = null;
+
+  function resetUserFormState() {
+    editingUserIndex = null;
+    if ($('newUserUsername')) {
+      $('newUserUsername').value = '';
+      $('newUserUsername').disabled = false;
+    }
+    if ($('newUserPassword')) $('newUserPassword').value = '';
+    if ($('newUserFullName')) $('newUserFullName').value = '';
+    if ($('addUserBtn')) $('addUserBtn').textContent = '＋ ເພີ່ມຜູ້ໃຊ້ງານ';
+    if ($('cancelEditUserBtn')) $('cancelEditUserBtn').style.display = 'none';
+    setupUserCreationCascade();
+  }
+
+  if ($('cancelEditUserBtn')) {
+    $('cancelEditUserBtn').onclick = () => {
+      resetUserFormState();
+      toast('ຍົກເລີກການແກ້ໄຂຜູ້ໃຊ້ແລ້ວ');
+    };
+  }
+
+  window.editSystemUser = idx => {
+    const list = getUsersList();
+    const u = list[idx];
+    if (!u) return;
+    editingUserIndex = idx;
+    $('newUserUsername').value = u.username;
+    $('newUserUsername').disabled = true;
+    $('newUserPassword').value = u.password;
+    $('newUserFullName').value = u.fullName || '';
+    setupUserCreationCascade(u);
+    $('addUserBtn').textContent = '💾 ບັນທຶກການແກ້ໄຂຜູ້ໃຊ້';
+    if ($('cancelEditUserBtn')) $('cancelEditUserBtn').style.display = 'inline-block';
+    $('panelUsersConfig').scrollIntoView({ behavior: 'smooth' });
+    toast(`ກຳລັງແກ້ໄຂບັນຊີ "${u.username}"`);
+  };
 
   window.resetUserPass = async idx => {
     const list = getUsersList();
@@ -3040,11 +3377,15 @@
     const list = getUsersList();
     const target = list[idx];
     if (!target) return;
-    const adminCount = list.filter(x => x.role === 'admin' || x.role === 'super_admin').length;
-    if ((target.role === 'admin' || target.role === 'super_admin') && adminCount <= 1) {
-      return toast('⚠️ ບໍ່ສາມາດລົບບັນຊີ Admin ຄົນສຸດທ້າຍໄດ້');
+    if (currentUser && target.username.toLowerCase() === currentUser.username.toLowerCase()) {
+      return toast('⚠️ ບໍ່ສາມາດລົບບັນຊີທີ່ກຳລັງເຂົ້າສູ່ລະບົບຢູ່ໄດ້');
+    }
+    const superCount = list.filter(x => normalizeRole(x.role) === 'super_admin').length;
+    if (normalizeRole(target.role) === 'super_admin' && superCount <= 1) {
+      return toast('⚠️ ບໍ່ສາມາດລົບບັນຊີ Admin ໃຫຍ່ຄົນສຸດທ້າຍໄດ້');
     }
     if (!(await uiConfirm(`ທ່ານຕ້ອງການລົບບັນຊີຜູ້ໃຊ້ "${target.username}" ອອກຈາກລະບົບບໍ?`, { title: 'ຢືນຢັນລົບຜູ້ໃຊ້ງານ', icon: '🗑️', danger: true, okText: 'ລົບຜູ້ໃຊ້' }))) return;
+    if (editingUserIndex === idx) resetUserFormState();
     list.splice(idx, 1);
     await saveUsersList(list);
     if (sbClient) {
@@ -3059,15 +3400,32 @@
       const username = $('newUserUsername').value.trim();
       const password = $('newUserPassword').value.trim();
       const fullName = $('newUserFullName').value.trim();
-      const role = $('newUserRole').value;
+      const role = normalizeRole($('newUserRole').value);
       const office_id = $('newUserOffice')?.value || localStorage.getItem('docDefaultOfficeId') || 'P-XAY';
+      const sub_unit = $('newUserSubUnit')?.value || '';
       if (!username || !password) return toast('ກະລຸນາປ້ອນຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານ');
 
       const list = getUsersList();
+      if (editingUserIndex !== null && list[editingUserIndex]) {
+        list[editingUserIndex] = {
+          ...list[editingUserIndex],
+          password,
+          fullName: fullName || username,
+          role,
+          office_id,
+          sub_unit
+        };
+        await saveUsersList(list);
+        resetUserFormState();
+        renderUsersTable();
+        toast(`✅ ບັນທຶກການແກ້ໄຂ "${username}" ສຳເລັດ`);
+        return;
+      }
+
       if (list.some(u => u.username.toLowerCase() === username.toLowerCase())) {
         return toast('ມີຊື່ຜູ້ໃຊ້ນີ້ຢູ່ໃນລະບົບແລ້ວ');
       }
-      list.push({ username, password, fullName: fullName || username, role, office_id });
+      list.push({ username, password, fullName: fullName || username, role, office_id, sub_unit });
       await saveUsersList(list);
       renderUsersTable();
       $('newUserUsername').value = '';
@@ -3087,20 +3445,46 @@
       return;
     }
 
+    currentUser.role = normalizeRole(currentUser.role);
     if (overlay) overlay.classList.add('hidden');
-    const isAdmin = currentUser.role === 'admin' || currentUser.role === 'super_admin';
+
+    const role = currentUser.role;
+    const isAdmin = isAnyAdminRole(currentUser);
+    const isSuper = role === 'super_admin';
+
     if ($('currentUserBadge')) {
       const displayName = currentUser.fullName || currentUser.username;
-      const roleTag = currentUser.role === 'super_admin' ? 'Super Admin' : isAdmin ? 'Admin' : 'ພະນັກງານຂາເຂົ້າ';
-      $('currentUserBadge').textContent = `${isAdmin ? '👑' : '👤'} ${displayName.includes(roleTag) ? displayName : `${displayName} (${roleTag})`}`;
+      const roleTag = role === 'super_admin' ? 'Admin ໃຫຍ່'
+        : role === 'province_admin' ? 'Admin ແຂວງ'
+        : role === 'district_admin' ? 'Admin ເມືອງ'
+        : 'ຜູ້ນຳໃຊ້ທົ່ວໄປ';
+      const subTag = currentUser.sub_unit ? ` · ${currentUser.sub_unit}` : '';
+      $('currentUserBadge').textContent = `${isAdmin ? '👑' : '👤'} ${displayName} (${roleTag}${subTag})`;
     }
+
     if ($('navSettingsBtn')) {
       $('navSettingsBtn').style.display = isAdmin ? 'flex' : 'none';
     }
+    // ຈຳກັດການເຫັນ Panel ຕັ້ງຄ່າຖານຂໍ້ມູນສູນກາງໃຫ້ສະເພາະ Admin ໃຫຍ່
+    if ($('firebaseConfigInput')) {
+      $('firebaseConfigInput').closest('.panel').style.display = isSuper ? 'block' : 'none';
+    }
+    if ($('supabaseUrlInput')) {
+      $('supabaseUrlInput').closest('.panel').style.display = isSuper ? 'block' : 'none';
+    }
+    if ($('deleteAll')) {
+      $('deleteAll').style.display = isSuper ? 'inline-block' : 'none';
+    }
+
     if (!isAdmin && $('page-settings').classList.contains('active')) {
       showPage('dashboard');
     }
+
     if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+    populateDocSubUnitSelect();
+    setupUserCreationCascade();
+    renderUsersTable();
+
     if (sbClient) loadSupabaseData(1);
     else render();
   }
@@ -3116,8 +3500,9 @@
       const sessionData = JSON.stringify({
         username: found.username,
         fullName: found.fullName,
-        role: found.role,
-        office_id: found.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY'
+        role: normalizeRole(found.role),
+        office_id: found.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY',
+        sub_unit: found.sub_unit || ''
       });
       if ($('loginRemember').checked) {
         localStorage.setItem('docCurrentUser', sessionData);
@@ -3276,7 +3661,7 @@
 
     if (sbClient) {
       let q = sbClient.from('incoming_documents').select('*').order('created_at', { ascending: false }).limit(5000);
-      q = applyOfficeScopeFilter(q);
+      q = applyOfficeScopeFilter(q, 'report');
       if (mode === 'year') {
         q = q.gte('created_date', `${year}-01-01`).lte('created_date', `${year}-12-31`);
       } else if (mode === 'month') {
@@ -3286,7 +3671,10 @@
       if (Array.isArray(data)) return data.map(mapDbRowToDoc);
     }
 
-    return docs.filter(d => {
+    const baseScoped = getRoleScopedDocs(docs);
+    const scopeFiltered = applyUiScopeFiltersLocal(baseScoped, 'report');
+
+    return scopeFiltered.filter(d => {
       const dateStr = d.docDate || d.createdDate || '';
       if (mode === 'all') return true;
       if (mode === 'year') return dateStr.startsWith(year);
@@ -3305,6 +3693,8 @@
     if ($('reportMonthWrap')) $('reportMonthWrap').style.display = mode === 'month' ? 'flex' : 'none';
     if ($('reportYearWrap')) $('reportYearWrap').style.display = mode === 'all' ? 'none' : 'flex';
 
+    const scopeSummaryText = typeof getActiveScopeDescription === 'function' ? getActiveScopeDescription('report') : '';
+
     const titleText = mode === 'month'
       ? `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ ປະຈຳເດືອນ ${LAO_MONTHS[month] || month} ປີ ${year}`
       : mode === 'year'
@@ -3312,7 +3702,7 @@
         : `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າທັງໝົດໃນລະບົບ`;
 
     $('reportHeaderTitle').textContent = titleText;
-    $('reportHeaderSub').textContent = `ສັງລວມຂໍ້ມູນວັນທີ: ${getTodaySlashDate()} · ຜູ້ສັງລວມ: ${getActorName()}`;
+    $('reportHeaderSub').textContent = `${scopeSummaryText ? `ຂອບເຂດ: ${scopeSummaryText} · ` : ''}ສັງລວມວັນທີ: ${getTodaySlashDate()} · ຜູ້ສັງລວມ: ${getActorName()}`;
     if ($('reportPrintDateLine')) {
       const orgPrefix = getPrintPrefs().orgLevel === 'district' ? 'ຫ້ອງການ ສກມ' : 'ພະແນກ ສກຂ';
       $('reportPrintDateLine').textContent = `${orgPrefix}, ວັນທີ ${getTodaySlashDate()}`;
@@ -3457,33 +3847,164 @@
     return officesList.find(o => o.office_id === targetId) || officesList[1] || DEFAULT_OFFICES[1];
   }
 
+  // ກວດສິດການເຂົ້າເຖິງເອກະສານແຕ່ລະສະບັບຕາມ 4 ລະດັບ (ໃຊ້ໄດ້ທັງ Local/Firebase ແລະ Supabase)
+  function getRoleScopedDocs(allList) {
+    if (!currentUser) return allList;
+    const role = normalizeRole(currentUser.role);
+    const myOffice = getActiveOfficeObj();
+
+    // 1. Admin ໃຫຍ່: ເຫັນທັງໝົດທົ່ວປະເທດ
+    if (role === 'super_admin') return allList;
+
+    // 2. Admin ແຂວງ: ເຫັນທຸກເມືອງ ແລະ ພະແນກໃນແຂວງຕົນ ແຕ່ບໍ່ເຫັນແຂວງອື່ນ
+    if (role === 'province_admin') {
+      return allList.filter(d => {
+        const docProv = d.province_name || officesList.find(o => o.office_id === d.office_id)?.province_name || myOffice.province_name;
+        return docProv === myOffice.province_name;
+      });
+    }
+
+    // 3. Admin ເມືອງ: ເຫັນທຸກໜ່ວຍງານໃນເມືອງຂອງຕົນ (ບໍ່ເຫັນຂັ້ນແຂວງ ຫຼື ເມືອງອື່ນ)
+    if (role === 'district_admin') {
+      return allList.filter(d => (d.office_id || myOffice.office_id) === myOffice.office_id);
+    }
+
+    // 4. ຜູ້ນຳໃຊ້ທົ່ວໄປ: ເຫັນສະເພາະພະແນກ/ເມືອງ ແລະ ຂະແໜງ/ໜ່ວຍງານທີ່ຕົນສັງກັດ
+    return allList.filter(d => {
+      const sameOffice = (d.office_id || myOffice.office_id) === myOffice.office_id;
+      if (!sameOffice) return false;
+      if (!currentUser.sub_unit) return true;
+      return !d.sub_unit || d.sub_unit === currentUser.sub_unit || d.createdBy === (currentUser.fullName || currentUser.username);
+    });
+  }
+
+  function applyUiScopeFiltersLocal(list, prefix = 'docs') {
+    const provSel = $(prefix === 'report' ? 'reportProvinceScope' : 'filterProvinceScope');
+    const offSel = $(prefix === 'report' ? 'reportOfficeScope' : 'filterOfficeScope');
+    const subSel = $(prefix === 'report' ? 'reportSubUnitScope' : 'filterSubUnitScope');
+
+    const provVal = provSel && provSel.style.display !== 'none' ? provSel.value : 'ALL';
+    const offVal = offSel && offSel.style.display !== 'none' ? offSel.value : 'ALL';
+    const subVal = subSel && subSel.style.display !== 'none' ? subSel.value : 'ALL';
+
+    return list.filter(d => {
+      const docProv = d.province_name || officesList.find(o => o.office_id === d.office_id)?.province_name || '';
+      if (provVal && provVal !== 'ALL' && docProv !== provVal) return false;
+      if (offVal && offVal !== 'ALL' && offVal !== 'ALL_PROVINCE' && d.office_id !== offVal) return false;
+      if (subVal && subVal !== 'ALL' && (d.sub_unit || '') !== subVal) return false;
+      return true;
+    });
+  }
+
+  function getActiveScopeDescription(prefix = 'report') {
+    const role = normalizeRole(currentUser?.role || 'staff');
+    const myOffice = getActiveOfficeObj();
+    const provSel = $(prefix === 'report' ? 'reportProvinceScope' : 'filterProvinceScope');
+    const offSel = $(prefix === 'report' ? 'reportOfficeScope' : 'filterOfficeScope');
+    const subSel = $(prefix === 'report' ? 'reportSubUnitScope' : 'filterSubUnitScope');
+
+    const parts = [];
+    if (role === 'super_admin') {
+      parts.push(provSel?.value && provSel.value !== 'ALL' ? provSel.value : 'ທົ່ວປະເທດ');
+    } else if (role === 'province_admin') {
+      parts.push(myOffice.province_name);
+    } else {
+      parts.push(myOffice.office_name);
+    }
+    if (offSel && offSel.value !== 'ALL' && offSel.value !== 'ALL_PROVINCE') {
+      const o = officesList.find(x => x.office_id === offSel.value);
+      if (o) parts.push(o.office_name);
+    }
+    if (subSel && subSel.value && subSel.value !== 'ALL') {
+      parts.push(subSel.value);
+    }
+    return parts.join(' → ');
+  }
+
+  function bindCascadingScopeSelectors(provSel, offSel, subSel, provWrap, offWrap, subWrap, onChangeCb) {
+    if (!provSel || !offSel || !subSel) return;
+    const role = normalizeRole(currentUser?.role || 'staff');
+    const myOffice = getActiveOfficeObj();
+    const showEl = (el, show) => { if (el) el.style.display = show ? (el.classList.contains('field') ? 'flex' : 'block') : 'none'; };
+
+    const updateSubUnitOptions = () => {
+      const targetOffId = (role === 'district_admin' || role === 'staff')
+        ? myOffice.office_id
+        : (offSel.value !== 'ALL' && offSel.value !== 'ALL_PROVINCE' ? offSel.value : myOffice.office_id);
+      const offObj = officesList.find(o => o.office_id === targetOffId);
+      const isDistrictTarget = offObj?.level === 'district' || role === 'district_admin';
+
+      if (role === 'staff' && currentUser?.sub_unit) {
+        subSel.innerHTML = `<option value="${esc(currentUser.sub_unit)}">📌 ${esc(currentUser.sub_unit)}</option>`;
+        showEl(subWrap || subSel, true);
+        return;
+      }
+
+      const cfg = getSubUnitConfig();
+      const items = (offSel.value === 'ALL' || offSel.value === 'ALL_PROVINCE') && (role === 'super_admin' || role === 'province_admin')
+        ? [...cfg.sectors, ...cfg.units]
+        : (isDistrictTarget ? cfg.units : cfg.sectors);
+
+      const allLabel = isDistrictTarget ? '📋 ທຸກໜ່ວຍງານ' : '📋 ທຸກຂະແໜງ / ໜ່ວຍງານ';
+      subSel.innerHTML = `<option value="ALL">${allLabel}</option>` +
+        items.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      showEl(subWrap || subSel, true);
+    };
+
+    const updateOfficeOptions = () => {
+      if (role === 'super_admin') {
+        const selProv = provSel.value;
+        const list = selProv === 'ALL' ? officesList : officesList.filter(o => o.province_name === selProv);
+        offSel.innerHTML = `<option value="ALL">🏢 ທຸກພະແນກ / ທຸກເມືອງ</option>` +
+          list.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)}</option>`).join('');
+        showEl(offWrap || offSel, true);
+      } else if (role === 'province_admin') {
+        const provOffices = officesList.filter(o => o.province_name === myOffice.province_name);
+        offSel.innerHTML = `<option value="ALL_PROVINCE">🏢 ທັງແຂວງ (${esc(myOffice.province_name)} - ລວມທຸກເມືອງ)</option>` +
+          provOffices.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)}</option>`).join('');
+        showEl(offWrap || offSel, true);
+      } else {
+        showEl(offWrap || offSel, false);
+      }
+      updateSubUnitOptions();
+    };
+
+    if (role === 'super_admin') {
+      const provinces = Array.from(new Set(officesList.map(o => o.province_name)));
+      provSel.innerHTML = `<option value="ALL">🇱🇦 ທົ່ວປະເທດ (ທຸກແຂວງ)</option>` +
+        provinces.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+      showEl(provWrap || provSel, true);
+    } else {
+      showEl(provWrap || provSel, false);
+    }
+
+    provSel.onchange = () => { updateOfficeOptions(); if (onChangeCb) onChangeCb(); };
+    offSel.onchange = () => { updateSubUnitOptions(); if (onChangeCb) onChangeCb(); };
+    subSel.onchange = () => { if (onChangeCb) onChangeCb(); };
+
+    updateOfficeOptions();
+  }
+
   function populateOfficeSelectors() {
     const optionsHtml = officesList.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)} (${esc(o.province_name)})</option>`).join('');
     if ($('defaultOfficeSelect')) {
       $('defaultOfficeSelect').innerHTML = optionsHtml;
       $('defaultOfficeSelect').value = localStorage.getItem('docDefaultOfficeId') || 'P-XAY';
     }
-    if ($('newUserOffice')) {
-      $('newUserOffice').innerHTML = optionsHtml;
-      $('newUserOffice').value = getActiveOfficeObj().office_id;
-    }
 
-    const scopeSel = $('filterOfficeScope');
-    if (scopeSel) {
-      const activeOffice = getActiveOfficeObj();
-      const role = currentUser?.role || 'staff';
-      if (role === 'super_admin') {
-        scopeSel.style.display = 'block';
-        scopeSel.innerHTML = `<option value="ALL_COUNTRY">🇱🇦 ທົ່ວປະເທດ (ທຸກແຂວງ/ເມືອງ)</option>` + optionsHtml;
-      } else if (role === 'admin') {
-        scopeSel.style.display = 'block';
-        const provOffices = officesList.filter(o => o.province_name === activeOffice.province_name);
-        scopeSel.innerHTML = `<option value="ALL_PROVINCE">🏢 ທັງແຂວງ (${esc(activeOffice.province_name)})</option>` +
-          provOffices.map(o => `<option value="${esc(o.office_id)}">${esc(o.office_name)}</option>`).join('');
-      } else {
-        scopeSel.style.display = 'none';
-      }
-    }
+    // ຕັ້ງຄ່າຕົວກອງໜ້າເອກະສານຂາເຂົ້າ
+    bindCascadingScopeSelectors(
+      $('filterProvinceScope'), $('filterOfficeScope'), $('filterSubUnitScope'),
+      null, null, null,
+      () => { currentPage = 1; if (sbClient) loadSupabaseData(1); else render(); }
+    );
+
+    // ຕັ້ງຄ່າຕົວກອງໜ້າລາຍງານສະຖິຕິ
+    bindCascadingScopeSelectors(
+      $('reportProvinceScope'), $('reportOfficeScope'), $('reportSubUnitScope'),
+      $('reportProvinceWrap'), $('reportOfficeWrap'), $('reportSubUnitWrap'),
+      () => renderReports()
+    );
   }
 
   const mapDocToDbRow = d => ({
@@ -3491,6 +4012,7 @@
     office_id: d.office_id || getActiveOfficeObj().office_id,
     province_name: d.province_name || getActiveOfficeObj().province_name,
     district_name: d.district_name || getActiveOfficeObj().district_name,
+    sub_unit: d.sub_unit || '',
     doc_no: d.docNo || '',
     doc_date: d.docDate || null,
     doc_type: d.docType || 'ອື່ນໆ',
@@ -3520,6 +4042,7 @@
     office_id: r.office_id,
     province_name: r.province_name,
     district_name: r.district_name,
+    sub_unit: r.sub_unit || '',
     docNo: r.doc_no || '',
     docDate: r.doc_date || '',
     docType: r.doc_type || 'ອື່ນໆ',
@@ -3552,20 +4075,39 @@
     if (error) throw new Error('Supabase Sync Error: ' + error.message);
   }
 
-  function applyOfficeScopeFilter(query) {
+  function applyOfficeScopeFilter(query, prefix = 'docs') {
     const activeOffice = getActiveOfficeObj();
-    const role = currentUser?.role || 'staff';
-    const scope = $('filterOfficeScope')?.value || 'ALL_PROVINCE';
+    const role = normalizeRole(currentUser?.role || 'staff');
+    const provSel = $(prefix === 'report' ? 'reportProvinceScope' : 'filterProvinceScope');
+    const offSel = $(prefix === 'report' ? 'reportOfficeScope' : 'filterOfficeScope');
+    const subSel = $(prefix === 'report' ? 'reportSubUnitScope' : 'filterSubUnitScope');
+
+    const provVal = provSel?.value || 'ALL';
+    const offVal = offSel?.value || 'ALL_PROVINCE';
+    const subVal = subSel?.value || 'ALL';
 
     if (role === 'super_admin') {
-      if (scope !== 'ALL_COUNTRY') return query.eq('office_id', scope);
+      if (provVal !== 'ALL') query = query.eq('province_name', provVal);
+      if (offVal !== 'ALL' && offVal !== 'ALL_PROVINCE') query = query.eq('office_id', offVal);
+      if (subVal !== 'ALL') query = query.eq('sub_unit', subVal);
       return query;
     }
-    if (role === 'admin') {
-      if (scope === 'ALL_PROVINCE') return query.eq('province_name', activeOffice.province_name);
-      return query.eq('office_id', scope);
+    if (role === 'province_admin') {
+      query = query.eq('province_name', activeOffice.province_name);
+      if (offVal !== 'ALL' && offVal !== 'ALL_PROVINCE') query = query.eq('office_id', offVal);
+      if (subVal !== 'ALL') query = query.eq('sub_unit', subVal);
+      return query;
     }
-    return query.eq('office_id', activeOffice.office_id);
+    if (role === 'district_admin') {
+      query = query.eq('office_id', activeOffice.office_id);
+      if (subVal !== 'ALL') query = query.eq('sub_unit', subVal);
+      return query;
+    }
+    query = query.eq('office_id', activeOffice.office_id);
+    if (currentUser?.sub_unit) {
+      query = query.or(`sub_unit.eq.${currentUser.sub_unit},sub_unit.is.null,sub_unit.eq.`);
+    }
+    return query;
   }
 
   async function refreshSupabaseStats() {
@@ -3643,8 +4185,9 @@
           username: u.username,
           password: u.password,
           fullName: u.full_name,
-          role: u.role,
-          office_id: u.office_id
+          role: normalizeRole(u.role),
+          office_id: u.office_id,
+          sub_unit: u.sub_unit || ''
         }));
         localStorage.setItem('docSystemUsers', JSON.stringify(mappedUsers));
         renderUsersTable();
@@ -3730,10 +4273,9 @@
     };
   }
 
-  // ຄວບຄຸມປຸ່ມແບ່ງໜ້າ (Pagination) ແລະ ຕົວກອງ
+  // ຄວບຄຸມປຸ່ມແບ່ງໜ້າ (Pagination)
   if ($('prevPageBtn')) $('prevPageBtn').onclick = () => sbClient ? loadSupabaseData(currentPage - 1) : (currentPage--, render());
   if ($('nextPageBtn')) $('nextPageBtn').onclick = () => sbClient ? loadSupabaseData(currentPage + 1) : (currentPage++, render());
-  if ($('filterOfficeScope')) $('filterOfficeScope').onchange = () => sbClient ? loadSupabaseData(1) : render();
 
   let searchDebounce = null;
   $('searchDocs').oninput = () => {
@@ -3757,7 +4299,10 @@
       await refresh();
       loadSettings();
       loadCloudStorageCfg();
+      renderSubUnitTags();
       populateOfficeSelectors();
+      populateDocSubUnitSelect();
+      setupUserCreationCascade();
       renderLeaderCheckboxes();
       renderUsersTable();
       initReportFilters();
