@@ -376,7 +376,7 @@
     <button class="nav" data-page="settings"><span class="ico">⚙</span>ຕັ້ງຄ່າ AI</button>
     <div class="aside-note">
       💡 ຄຳແນະນຳ<br>
-      ເອກະສານທີ່ອັບໂຫຼດຈະເກັບໃນ Browser ຂອງຄອມພິວເຕີນີ້. ຄວນສຳຮອງຂໍ້ມູນເປັນປະຈຳ.
+      ຂໍ້ມູນເອກະສານຈະຊິ້ງຜ່ານ Firebase Realtime ອັດຕະໂນມັດ. ຄວນສຳຮອງຂໍ້ມູນ JSON ເປັນປະຈຳ.
     </div>
   </aside>
 
@@ -596,8 +596,8 @@
     <section class="page" id="page-settings">
       <div class="page-head">
         <div>
-          <h2>ຕັ້ງຄ່າ AI</h2>
-          <p>ກຳນົດ API ສຳລັບການວິເຄາະເອກະສານ</p>
+          <h2>ຕັ້ງຄ່າ AI &amp; ຖານຂໍ້ມູນ Realtime</h2>
+          <p>ກຳນົດ API ສຳລັບການວິເຄາະເອກະສານ ແລະ ການຊິ້ງຂໍ້ມູນຫຼາຍເຄື່ອງ</p>
         </div>
       </div>
       <div class="panel">
@@ -659,18 +659,10 @@
 
       <div class="panel">
         <h3>🔥 ເຊື່ອມຕໍ່ Firebase Realtime Database (ຊິ້ງຂໍ້ມູນຫຼາຍເຄື່ອງແບບ Realtime)</h3>
-        <p class="muted smalltext">ວາງໂຄດ <b>firebaseConfig</b> ທີ່ຄັດລອກມາຈາກ Firebase Console (Project Settings) ລົງໃນຫ້ອງລຸ່ມນີ້ ເພື່ອໃຫ້ຂໍ້ມູນເອກະສານຊິ້ງຫາກັນທຸກເຄື່ອງທັນທີ:</p>
+        <p class="muted smalltext">ລະບົບໄດ້ຕັ້ງຄ່າ <b>firebaseConfig</b> ຫຼັກໄວ້ໃຫ້ແລ້ວ (ທຸກເຄື່ອງທີ່ເປີດໃຊ້ງານຈະຊິ້ງຫາກັນທັນທີ) ຫຼື ສາມາດປ່ຽນ Config ໃໝ່ໄດ້ໃນຫ້ອງລຸ່ມນີ້:</p>
         <div class="field">
           <label>Firebase Config (JSON ຫຼື ໂຄດ const firebaseConfig = { ... })</label>
-          <textarea id="firebaseConfigInput" style="min-height:125px; font-family:monospace; font-size:12px;" placeholder='{
-  "apiKey": "AIzaSy...",
-  "authDomain": "your-app.firebaseapp.com",
-  "databaseURL": "https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "projectId": "your-app",
-  "storageBucket": "your-app.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:abcdef"
-}'></textarea>
+          <textarea id="firebaseConfigInput" style="min-height:135px; font-family:monospace; font-size:12px;"></textarea>
         </div>
         <div class="actions" style="margin-top:12px">
           <button type="button" class="btn primary" id="saveFirebaseBtn">💾 ບັນທຶກ &amp; ເຊື່ອມຕໍ່ Realtime</button>
@@ -979,7 +971,6 @@
     if (!selectedFile) return;
     $('fileMeta').textContent = `${selectedFile.name} · ${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`;
     if (!$('docSubject').value) $('docSubject').value = selectedFile.name.replace(/\.[^.]+$/, '');
-    // ເມື່ອເອກະສານເຂົ້າມາປຶບ ໃຫ້ລະບົບອ່ານ ແລະ ຮ່າງຄຳເຫັນສະເໜີຄະນະນຳພະແນກທັນທີ
     readSelected();
   }
   $('fileInput').onchange = () => handleFileSelect($('fileInput').files[0]);
@@ -1007,7 +998,6 @@
       const isPdf = selectedFile.type === 'application/pdf' || name.endsWith('.pdf');
       const isImg = selectedFile.type.startsWith('image/');
 
-      // ຖ້າມີ Gemini API Key ແລະ ໄຟລ໌ບໍ່ເກີນ 15MB ໃຫ້ Gemini Vision ອ່ານພາສາລາວໂດຍກົງ (ແມ່ນຍຳກວ່າ OCR ຫຼາຍເທົ່າ)
       if ((isPdf || isImg) && s.geminiKey && selectedFile.size <= 15 * 1024 * 1024) {
         $('progressBar').style.width = '45%';
         $('progressText').textContent = '👁️ ກຳລັງໃຫ້ Gemini AI ອ່ານຕົວໜັງສືພາສາລາວຈາກໄຟລ໌ໂດຍກົງ...';
@@ -1039,7 +1029,6 @@
         }
       }
 
-      // ຖ້າຍັງບໍ່ໄດ້ຂໍ້ຄວາມ (ເຊັ່ນ ບໍ່ໄດ້ໃສ່ Gemini Key) ໃຫ້ໃຊ້ລະບົບອ່ານໃນເຄື່ອງສຳຮອງ
       if (!text.trim()) {
         if (isPdf) {
           const data = await selectedFile.arrayBuffer();
@@ -1112,7 +1101,6 @@
     }
   }
 
-  // ຟັງຊັນ AI ວິເຄາະ ແລະ ຂຽນເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກອັດຕະໂນມັດ
   async function aiDraftLeadershipOpinion(text) {
     const cleanText = (text || '').trim();
     if (!cleanText) return toast('ບໍ່ມີເນື້ອໃນເອກະສານໃຫ້ AI ວິເຄາະ');
@@ -1541,7 +1529,6 @@
 
   const SYSTEM_PROMPT = 'ທ່ານເປັນຜູ້ຊ່ວຍວິເຄາະເອກະສານລາຊະການພາສາລາວ. ກົດເຫຼັກ: ຕ້ອງໃຊ້ຕົວອັກສອນລາວ (Lao Script) 100% ເທົ່ານັ້ນ ຫ້າມໃຊ້ຕົວອັກສອນໄທ (ເຊັ່ນ ให้, ที่, และ, ของ) ຫຼື ພາສາຫວຽດນາມ (ເຊັ່ນ đúng) ປົນເຂົ້າມາເດັດຂາດ. ຖ້າຂໍ້ຄວາມຕົ້ນສະບັບມີຄຳຜິດຈາກການສະແກນ ໃຫ້ກວດແກ້ການສະກົດຄຳ ແລະ ການຍະຫວ່າງພາສາລາວໃຫ້ຖືກຕ້ອງ. ຢ່າສ້າງຂໍ້ມູນທີ່ບໍ່ມີໃນເອກະສານ.';
 
-  // ຟັງຊັນກັ່ນຕອງ ແລະ ແປງຕົວອັກສອນໄທທີ່ຫຼົງປົນເຂົ້າມາໃຫ້ເປັນຕົວອັກສອນລາວ 100%
   function sanitizeLaoText(str = '') {
     if (!str) return '';
     let out = String(str)
@@ -1611,7 +1598,6 @@
     toast('ບັນທຶກຄ່າ AI ແລ້ວ');
   };
 
-  // ຟັງຊັນເຊື່ອມຕໍ່ພ້ອມຕັດເວລາອັດຕະໂນມັດ (Timeout) ບໍ່ໃຫ້ຄ້າງດົນ
   async function fetchWithTimeout(url, options, timeoutMs = 8000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -1622,7 +1608,6 @@
     }
   }
 
-  // ດຶງລາຍຊື່ Model ຂອງ Gemini ໂດຍຈັດລຽງໂຕທີ່ໄວທີ່ສຸດ (lite / flash) ຂຶ້ນກ່ອນ
   async function getAlternateGeminiModels(apiKey, excludeModel) {
     try {
       const res = await fetchWithTimeout(
@@ -1654,7 +1639,6 @@
     }
   }
 
-  // ເຊື່ອມຕໍ່ Google Gemini ແບບຄວາມໄວສູງ (ຈື່ Model ທີ່ໃຊ້ໄດ້ທັນທີ ບໍ່ວົນລໍຖ້າຊ້ຳ)
   async function fetchGemini(prompt, source, s) {
     if (!s.geminiKey) throw new Error('ຍັງບໍ່ໄດ້ປ້ອນ Gemini API Key');
     const model = (!s.geminiModel || s.geminiModel.includes('3.8')) ? 'gemini-2.5-flash' : s.geminiModel;
@@ -1674,20 +1658,18 @@
           })
         }, timeoutMs);
       } catch {
-        return null; // ກໍລະນີ Timeout ໃຫ້ຂ້າມໄປໂຕຖັດໄປທັນທີ
+        return null;
       }
     };
 
     let response = await callModel(model);
 
-    // ຖ້າ Model ຫຼັກຊ້າ (Timeout) ຫຼື ຕິດ 503/404 ໃຫ້ສະຫຼັບໄປ Model ທີ່ໄວທີ່ສຸດທັນທີໂດຍບໍ່ລໍຖ້າ
     if (!response || response.status === 503 || response.status === 404) {
       const alts = await getAlternateGeminiModels(s.geminiKey, model);
       for (const altModel of alts.slice(0, 2)) {
         const altRes = await callModel(altModel);
         if (altRes && altRes.ok) {
           response = altRes;
-          // ບັນທຶກ Model ທີ່ໃຊ້ໄດ້ໄວ້ນີ້ ເພື່ອໃຫ້ຄັ້ງຕໍ່ໄປເຊື່ອມຕໍ່ໄດ້ທັນທີໃນ 1 ວິນາທີ
           applyGeminiModelOption(altModel);
           const saved = getSettings();
           if (saved.geminiKey) {
@@ -1717,7 +1699,6 @@
     return reply;
   }
 
-  // ດຶງລາຍຊື່ Model ທີ່ Groq ອະນຸຍາດໃຫ້ບັນຊີນີ້ໃຊ້ງານ
   async function getAvailableGroqModel(apiKey) {
     const res = await fetch('https://api.groq.com/openai/v1/models', {
       headers: { 'Authorization': 'Bearer ' + apiKey }
@@ -1730,7 +1711,6 @@
     return models.find(id => id.includes('70b')) || models.find(id => id.includes('llama')) || models[0] || null;
   }
 
-  // ເຊື່ອມຕໍ່ Groq ໂດຍກົງ (ຖ້າຊື່ Model ບໍ່ຖືກ ຈະຄົ້ນຫາ Model ທີ່ໃຊ້ໄດ້ໃຫ້ອັດຕະໂນມັດ)
   async function fetchGroq(prompt, source, s) {
     if (!s.groqKey) throw new Error('ຍັງບໍ່ໄດ້ປ້ອນ Groq API Key');
     let model = s.groqModel || 'llama-3.1-8b-instant';
@@ -1754,7 +1734,6 @@
 
     let response = await sendReq(model);
 
-    // ຖ້າ Model ບໍ່ມີໃນບັນຊີ (404) ໃຫ້ດຶງລາຍຊື່ Model ຈາກ Groq ແລ້ວລອງໃໝ່ທັນທີ
     if (response.status === 404) {
       const autoModel = await getAvailableGroqModel(s.groqKey);
       if (autoModel && autoModel !== model) {
@@ -1779,7 +1758,6 @@
     return reply;
   }
 
-  // ຟັງຊັນ callAI ພ້ອມລະບົບສະຫຼັບອັດຕະໂນມັດ (Auto Fallback)
   async function callAI(prompt, source) {
     const s = getSettings();
     const primary = s.primaryProvider || 'gemini';
@@ -1928,7 +1906,19 @@
   };
 
   // --- 7. Firebase Realtime Database Sync ---
+  const DEFAULT_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyA_3zkIyyKGU8GX867RatZXZZVNTwxrmwA",
+    authDomain: "entry-296e7.firebaseapp.com",
+    databaseURL: "https://entry-296e7-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "entry-296e7",
+    storageBucket: "entry-296e7.firebasestorage.app",
+    messagingSenderId: "794512167948",
+    appId: "1:794512167948:web:9a098962d4e54007a5ca29",
+    measurementId: "G-RMT1HXD1B4"
+  };
+
   let rtdb = null;
+  let hasInitialCloudSync = false;
 
   function updateSyncUI(state, msg) {
     const badge = $('syncBadge');
@@ -1983,11 +1973,12 @@
 
   function connectFirebaseRealtime(cfg) {
     if (!cfg || !cfg.databaseURL) {
-      updateSyncUI('error', '❌ ບໍ່ພົບ databaseURL ໃນ Config (ກະລຸນາສ້າງ Realtime Database ໃນ Firebase Console ກ່ອນຄັດລອກ Config)');
+      updateSyncUI('error', '❌ ບໍ່ພົບ databaseURL ໃນ Config');
       return false;
     }
     try {
       updateSyncUI('connecting', '⏳ ກຳລັງເຊື່ອມຕໍ່ Firebase Realtime Database...');
+      hasInitialCloudSync = false;
       if (rtdb) {
         rtdb.ref('incoming_documents').off();
         rtdb.ref('incoming_leaders').off();
@@ -2025,18 +2016,28 @@
       }
     });
 
-    // ຟັງການປ່ຽນແປງລາຍການເອກະສານແບບ Realtime
     rtdb.ref('incoming_documents').on('value', async snapshot => {
       const val = snapshot.val();
-      const localMap = new Map(docs.map(d => [d.id, d]));
+      const localDocs = await dbAll();
+      const localMap = new Map(localDocs.map(d => [d.id, d]));
 
       if (!val) {
+        if (!hasInitialCloudSync && localDocs.length > 0) {
+          hasInitialCloudSync = true;
+          for (const item of localDocs) {
+            await syncDocToFirebase(item);
+          }
+          toast(`☁️ ຊິ້ງເອກະສານໃນເຄື່ອງ (${localDocs.length} ສະບັບ) ຂຶ້ນ Realtime ອັດຕະໂນມັດ`);
+          return;
+        }
+        hasInitialCloudSync = true;
         docs = [];
         await dbClear();
         render();
         return;
       }
 
+      hasInitialCloudSync = true;
       const cloudList = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       for (const item of cloudList) {
         const localOld = localMap.get(item.id);
@@ -2054,7 +2055,6 @@
       updateSyncUI('error', '❌ ບໍ່ມີສິດເຂົ້າເຖິງຖານຂໍ້ມູນ (ກວດສອບ Realtime Database Rules): ' + err.message);
     });
 
-    // ຟັງການປ່ຽນແປງລາຍຊື່ຄະນະນຳແບບ Realtime
     rtdb.ref('incoming_leaders').on('value', snapshot => {
       const val = snapshot.val();
       if (Array.isArray(val)) {
@@ -2072,6 +2072,7 @@
         updateSyncUI('error', '❌ ຮູບແບບ Config ບໍ່ຖືກຕ້ອງ ຫຼື ບໍ່ມີ databaseURL');
         return toast('Config ບໍ່ຖືກຕ້ອງ');
       }
+      localStorage.removeItem('docFirebaseDisabled');
       localStorage.setItem('docFirebaseConfig', JSON.stringify(cfg));
       $('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
       if (connectFirebaseRealtime(cfg)) {
@@ -2102,8 +2103,7 @@
         rtdb.ref('.info/connected').off();
         rtdb = null;
       }
-      localStorage.removeItem('docFirebaseConfig');
-      $('firebaseConfigInput').value = '';
+      localStorage.setItem('docFirebaseDisabled', 'true');
       updateSyncUI('offline', '⚪ ຕັດການເຊື່ອມຕໍ່ແລ້ວ (ກັບມາໃຊ້ໂໝດໃນເຄື່ອງ Local)');
       toast('ຕັດການເຊື່ອມຕໍ່ Realtime ແລ້ວ');
     };
@@ -2119,13 +2119,15 @@
       $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
       $('docDate').value = new Date().toISOString().slice(0, 10);
 
+      const isDisabled = localStorage.getItem('docFirebaseDisabled') === 'true';
       const savedFb = localStorage.getItem('docFirebaseConfig');
-      if (savedFb) {
-        const cfg = parseFirebaseConfig(savedFb);
-        if (cfg) {
-          if ($('firebaseConfigInput')) $('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
-          connectFirebaseRealtime(cfg);
-        }
+      const activeCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
+
+      if ($('firebaseConfigInput')) {
+        $('firebaseConfigInput').value = JSON.stringify(activeCfg, null, 2);
+      }
+      if (!isDisabled && activeCfg) {
+        connectFirebaseRealtime(activeCfg);
       }
     } catch (e) {
       toast('ເປີດຖານຂໍ້ມູນບໍ່ສຳເລັດ: ' + e.message);
