@@ -3573,13 +3573,7 @@
     const isSuper = role === 'super_admin';
 
     if ($('currentUserBadge')) {
-      const displayName = currentUser.fullName || currentUser.username;
-      const roleTag = role === 'super_admin' ? 'Admin ໃຫຍ່'
-        : role === 'province_admin' ? 'Admin ແຂວງ'
-        : role === 'district_admin' ? 'Admin ເມືອງ'
-        : 'ຜູ້ນຳໃຊ້ທົ່ວໄປ';
-      const subTag = currentUser.sub_unit ? ` · ${currentUser.sub_unit}` : '';
-      $('currentUserBadge').textContent = `${isAdmin ? '👑' : '👤'} ${displayName} (${roleTag}${subTag})`;
+      $('currentUserBadge').textContent = `${isAdmin ? '👑' : '👤'} ${currentUser.username}`;
     }
 
     if ($('navSettingsBtn')) {
