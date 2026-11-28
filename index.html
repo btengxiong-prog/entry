@@ -4271,6 +4271,55 @@
     $('stat-month').textContent = thisMonth.toLocaleString();
   }
 
+  window.quickSwitchToFirebase = () => {
+    localStorage.removeItem('docSupabaseCfg');
+    sbClient = null;
+    if ($('supabaseStatusText')) $('supabaseStatusText').textContent = '⚪ ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ';
+    localStorage.removeItem('docFirebaseDisabled');
+    const savedFb = localStorage.getItem('docFirebaseConfig');
+    const activeCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
+    if (activeCfg) connectFirebaseRealtime(activeCfg);
+    else refresh();
+    toast('🟢 ສະຫຼັບກັບມາໃຊ້ Firebase Realtime ແລ້ວ');
+  };
+
+  window.quickMigrateFromFirebase = async () => {
+    if (!sbClient) return toast('ຍັງບໍ່ໄດ້ເຊື່ອມຕໍ່ Supabase');
+    const box = $('recent');
+    try {
+      toast('⏳ ກຳລັງດຶງເອກະສານຈາກ Firebase ໂອນຂຶ້ນ Supabase...');
+      let sourceDocs = await dbAll();
+      const savedFb = localStorage.getItem('docFirebaseConfig');
+      const fbCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
+      if (fbCfg?.databaseURL) {
+        const res = await fetch(fbCfg.databaseURL.replace(/\/$/, '') + '/incoming_documents.json');
+        if (res.ok) {
+          const fbData = await res.json();
+          if (fbData && typeof fbData === 'object') {
+            const map = new Map(sourceDocs.map(d => [d.id, d]));
+            Object.values(fbData).forEach(d => { if (d?.id) map.set(d.id, d); });
+            sourceDocs = Array.from(map.values());
+          }
+        }
+      }
+      if (!sourceDocs.length) return toast('⚠️ ບໍ່ພົບເອກະສານໃນ Firebase ຫຼື ໃນເຄື່ອງ');
+      for (const item of sourceDocs) {
+        await syncDocToSupabase(item);
+      }
+      await loadSupabaseData(1);
+      toast(`✅ ໂອນ ${sourceDocs.length} ສະບັບຂຶ້ນ Supabase ສຳເລັດ!`);
+    } catch (e) {
+      const msg = '❌ ໂອນຂຶ້ນ Supabase ບໍ່ສຳເລັດ: ' + e.message;
+      toast(msg);
+      if (box) {
+        box.innerHTML = `<div class="warn-box" style="margin-top:0; color:var(--red);">${esc(msg)}
+          <div class="actions" style="margin-top:10px;">
+            <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ແທນ</button>
+          </div></div>`;
+      }
+    }
+  };
+
   async function loadSupabaseData(page = 1) {
     if (!sbClient) return;
     currentPage = Math.max(1, page);
@@ -4294,7 +4343,14 @@
 
     const { data, count, error } = await query;
     if (error) {
-      toast('❌ ດຶງຂໍ້ມູນ Supabase ຜິດພາດ: ' + error.message);
+      const msg = '❌ ດຶງຂໍ້ມູນ Supabase ຜິດພາດ: ' + error.message;
+      toast(msg);
+      if ($('recent')) {
+        $('recent').innerHTML = `<div class="warn-box" style="margin-top:0; color:var(--red);">${esc(msg)}
+          <div class="actions" style="margin-top:10px;">
+            <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ແທນ</button>
+          </div></div>`;
+      }
       return;
     }
 
@@ -4303,11 +4359,15 @@
     render();
     await refreshSupabaseStats();
 
-    if (sbTotalDocs === 0 && !qText && !st) {
-      const localCached = await dbAll();
-      if (localCached.length > 0) {
-        toast(`⚠️ ใน Supabase ຍັງມີ 0 ສະບັບ (ມີ ${localCached.length} ສະບັບໃນເຄື່ອງ — ກົດ "🚀 ໂອນຂໍ້ມູນເດີມຂຶ້ນ Supabase" ໃນໜ້າຕັ້ງຄ່າ)`);
-      }
+    if (sbTotalDocs === 0 && !qText && !st && $('recent')) {
+      $('recent').innerHTML = `<div class="warn-box" style="margin-top:0;">
+        <b>⚡ ຕອນນີ້ເຊື່ອມຕໍ່ Supabase ຢູ່ ແຕ່ຍັງບໍ່ມີເອກະສານໃນ Supabase (0 ສະບັບ)</b><br>
+        <span class="smalltext">ເອກະສານເດີມຂອງທ່ານຢູ່ໃນ Firebase — ເລືອກດຳເນີນການດ້ານລຸ່ມ:</span>
+        <div class="actions" style="margin-top:10px;">
+          <button type="button" class="btn small gold" onclick="quickMigrateFromFirebase()">🚀 ໂອນຂໍ້ມູນຈາກ Firebase ຂຶ້ນ Supabase</button>
+          <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ຄືເກົ່າ</button>
+        </div>
+      </div>`;
     }
   }
 
