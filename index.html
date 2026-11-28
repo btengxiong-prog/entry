@@ -3934,10 +3934,16 @@
   }
 
   // --- 11. Supabase Multi-Province/District Engine & Server-Side Pagination ---
+  const DEFAULT_SUPABASE_CFG = {
+    url: 'ໃສ່_SUPABASE_URL_ຂອງທ່ານບ່ອນນີ້',
+    key: 'ໃສ່_SUPABASE_ANON_KEY_ຂອງທ່ານບ່ອນນີ້'
+  };
   const PAGE_SIZE = 30;
   let currentPage = 1;
   let sbClient = null;
   let sbTotalDocs = 0;
+  let sbRealtimeChannel = null;
+  let sbRealtimeTimer = null;
 
   const DEFAULT_OFFICES = [
     { office_id: 'MIN-EDU', level: 'ministry', province_name: 'ກະຊວງສຶກສາທິການ ແລະ ກິລາ', district_name: '', office_name: 'ຫ້ອງການກະຊວງ ສສກ' },
@@ -4426,10 +4432,39 @@
         };
       }
 
-      updateSyncUI('online', '⚡ Supabase Cloud Connected (18 ແຂວງ / Server-Side Pagination)');
-      if ($('syncBadge')) $('syncBadge').textContent = '⚡ Supabase Online';
+      if (sbRealtimeChannel) {
+        sbClient.removeChannel(sbRealtimeChannel);
+        sbRealtimeChannel = null;
+      }
+      sbRealtimeChannel = sbClient
+        .channel('realtime-incoming-docs')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'incoming_documents' }, () => {
+          clearTimeout(sbRealtimeTimer);
+          sbRealtimeTimer = setTimeout(() => {
+            loadSupabaseData(currentPage);
+          }, 250);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'system_users' }, async () => {
+          const { data: uData } = await sbClient.from('system_users').select('*');
+          if (Array.isArray(uData) && uData.length) {
+            const mapped = uData.map(u => ({
+              username: u.username, password: u.password, fullName: u.full_name,
+              role: normalizeRole(u.role), office_id: u.office_id, sub_unit: u.sub_unit || ''
+            }));
+            localStorage.setItem('docSystemUsers', JSON.stringify(mapped));
+            renderUsersTable();
+          }
+        })
+        .subscribe(status => {
+          if (status === 'SUBSCRIBED' && $('syncBadge')) {
+            $('syncBadge').textContent = '⚡ Supabase Realtime';
+          }
+        });
+
+      updateSyncUI('online', '⚡ Supabase Realtime Connected (18 ແຂວງ / Server-Side Pagination)');
+      if ($('syncBadge')) $('syncBadge').textContent = '⚡ Supabase Realtime';
       if ($('supabaseStatusText')) {
-        $('supabaseStatusText').textContent = `✅ ເຊື່ອມຕໍ່ Supabase ສຳເລັດ · ໜ່ວຍງານ: ${getActiveOfficeObj().office_name}`;
+        $('supabaseStatusText').textContent = `✅ ເຊື່ອມຕໍ່ Supabase Realtime ສຳເລັດ · ໜ່ວຍງານ: ${getActiveOfficeObj().office_name}`;
         $('supabaseStatusText').style.color = 'var(--green)';
       }
       await loadSupabaseData(1);
@@ -4450,6 +4485,7 @@
       const key = $('supabaseKeyInput').value.trim();
       const officeId = $('defaultOfficeSelect').value;
       if (!url || !key) return toast('ກະລຸນາປ້ອນ Supabase URL ແລະ Anon Key');
+      localStorage.removeItem('docSupabaseDisabled');
       localStorage.setItem('docSupabaseCfg', JSON.stringify({ url, key }));
       localStorage.setItem('docDefaultOfficeId', officeId);
       populateOfficeSelectors();
@@ -4500,7 +4536,12 @@
 
   if ($('disconnectSupabaseBtn')) {
     $('disconnectSupabaseBtn').onclick = () => {
+      if (sbClient && sbRealtimeChannel) {
+        sbClient.removeChannel(sbRealtimeChannel);
+        sbRealtimeChannel = null;
+      }
       localStorage.removeItem('docSupabaseCfg');
+      localStorage.setItem('docSupabaseDisabled', 'true');
       sbClient = null;
       if ($('supabaseStatusText')) $('supabaseStatusText').textContent = '⚪ ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ';
       const savedFb = localStorage.getItem('docFirebaseConfig');
@@ -4551,10 +4592,14 @@
       $('docDate').value = new Date().toISOString().slice(0, 10);
 
       const savedSb = JSON.parse(localStorage.getItem('docSupabaseCfg') || 'null');
-      if (savedSb?.url && savedSb?.key) {
-        if ($('supabaseUrlInput')) $('supabaseUrlInput').value = savedSb.url;
-        if ($('supabaseKeyInput')) $('supabaseKeyInput').value = savedSb.key;
-        await connectSupabase(savedSb.url, savedSb.key);
+      const hasDefaultSb = DEFAULT_SUPABASE_CFG.url.startsWith('https://') && DEFAULT_SUPABASE_CFG.key.length > 20;
+      const sbDisabled = localStorage.getItem('docSupabaseDisabled') === 'true';
+      const activeSb = !sbDisabled ? ((savedSb?.url && savedSb?.key) ? savedSb : (hasDefaultSb ? DEFAULT_SUPABASE_CFG : null)) : null;
+
+      if (activeSb) {
+        if ($('supabaseUrlInput')) $('supabaseUrlInput').value = activeSb.url;
+        if ($('supabaseKeyInput')) $('supabaseKeyInput').value = activeSb.key;
+        await connectSupabase(activeSb.url, activeSb.key);
         await applyAuthSession();
         return;
       }
