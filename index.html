@@ -393,18 +393,76 @@
     }
     .logout-btn:hover { filter: brightness(1.08); }
 
+    /* Audit Log List & Quick Follow-up Controls */
+    .audit-timeline {
+      list-style: none; margin: 0; padding: 14px 18px;
+      max-height: 65vh; overflow-y: auto; background: #fff;
+    }
+    .audit-item {
+      border-left: 3px solid var(--blue); padding: 6px 0 12px 14px;
+      margin-left: 6px; position: relative;
+    }
+    .audit-item:last-child { padding-bottom: 2px; }
+    .audit-item::before {
+      content: ""; width: 10px; height: 10px; border-radius: 50%;
+      background: var(--blue); position: absolute; left: -6.5px; top: 8px;
+    }
+    .quick-comment-input {
+      min-height: 54px; padding: 6px 8px; font-size: 12px; line-height: 1.5;
+      margin-bottom: 5px; resize: vertical;
+    }
+
+    /* Official Statistics Report Sheet */
+    .report-official-head {
+      text-align: center; margin-bottom: 16px; color: #111; line-height: 1.6;
+    }
+    .report-official-head .nation { font-weight: 700; font-size: 15px; }
+    .report-official-head .motto { font-weight: 700; font-size: 13.5px; margin-bottom: 8px; }
+    .report-official-head .rep-title {
+      font-weight: 800; font-size: 17px; color: var(--navy); margin-top: 6px;
+    }
+    .report-sign-footer {
+      display: none; justify-content: space-between; margin-top: 24px;
+      padding: 0 24px; text-align: center; font-size: 13px; color: #000;
+    }
+
     @media print {
       @page { size: A4 portrait; margin: 0; }
       body { background: #fff !important; height: auto !important; overflow: visible !important; }
-      header, .shell, .toast, .print-bar, .login-overlay, .viewer-modal { display: none !important; }
-      .print-modal {
+      header, .toast, .print-bar, .login-overlay, .viewer-modal { display: none !important; }
+
+      /* ໂໝດ 1: ພິມໃບຕິດຕາມ / ໃບກິດສຳພັນ A4 ຂັ້ນກາງ */
+      body:not(.printing-report) .shell { display: none !important; }
+      body:not(.printing-report) .print-modal {
         position: static !important; display: block !important;
         padding: 0 !important; background: #fff !important; overflow: visible !important;
       }
-      .a4-sheet {
+      body:not(.printing-report) .a4-sheet {
         box-shadow: none !important; margin: 0 !important;
         width: 210mm !important; height: 295mm !important; page-break-after: avoid;
       }
+
+      /* ໂໝດ 2: ພິມບົດລາຍງານສະຖິຕິເອກະສານ */
+      body.printing-report .print-modal,
+      body.printing-report aside,
+      body.printing-report .footer,
+      body.printing-report .no-print { display: none !important; }
+      body.printing-report .shell,
+      body.printing-report main {
+        display: block !important; height: auto !important; overflow: visible !important;
+      }
+      body.printing-report #page-reports {
+        display: block !important; padding: 12mm 14mm !important;
+      }
+      body.printing-report .panel,
+      body.printing-report .stat {
+        box-shadow: none !important; border: 1px solid #999 !important; break-inside: avoid;
+      }
+      body.printing-report table { min-width: 0 !important; font-size: 11.5px !important; }
+      body.printing-report th, body.printing-report td {
+        border: 1px solid #666 !important; color: #000 !important; padding: 6px 8px !important;
+      }
+      body.printing-report .report-sign-footer { display: flex !important; break-inside: avoid; }
     }
   </style>
 </head>
@@ -434,6 +492,7 @@
     <button class="nav" data-page="documents"><span class="ico">▤</span>ເອກະສານຂາເຂົ້າ</button>
     <button class="nav" data-page="analysis"><span class="ico">✦</span>AI ວິເຄາະ</button>
     <button class="nav" data-page="followup"><span class="ico">☑</span>ຕິດຕາມວຽກ</button>
+    <button class="nav" data-page="reports"><span class="ico">📊</span>ລາຍງານສະຖິຕິ</button>
     <button class="nav" data-page="settings" id="navSettingsBtn"><span class="ico">⚙</span>ຕັ້ງຄ່າລະບົບ</button>
     <div class="aside-note">
       💡 ຄຳແນະນຳ<br>
@@ -603,7 +662,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>ເລກທີ / ວັນທີ</th><th>ເລື່ອງ</th><th>ຜູ້ສົ່ງ</th><th>ສະຖານະ</th><th>ຈັດການ</th></tr>
+              <tr><th>ເລກທີ / ວັນທີ</th><th>ເລື່ອງ</th><th>ຜູ້ສົ່ງ</th><th>ສະຖານະ</th><th>ຜູ້ຮັບ / ແກ້ໄຂຫຼ້າສຸດ</th><th>ຈັດການ</th></tr>
             </thead>
             <tbody id="docsTable"></tbody>
           </table>
@@ -640,18 +699,142 @@
     <section class="page" id="page-followup">
       <div class="page-head">
         <div>
-          <h2>ຕິດຕາມວຽກ</h2>
-          <p>ກວດສອບເອກະສານທີ່ລໍຖ້າຄຳເຫັນ ຫຼື ການດຳເນີນ</p>
+          <h2>ຕິດຕາມວຽກ &amp; ບັນທຶກຄຳເຫັນຜູ້ບໍລິຫານ</h2>
+          <p>ອັບເດດສະຖານະວຽກໄວ ແລະ ບັນທຶກຄຳເຫັນຊີ້ນຳ/ມອບໝາຍໂດຍກົງ</p>
         </div>
       </div>
       <div class="panel">
+        <div class="toolbar" style="align-items:center;">
+          <input id="searchFollow" placeholder="ຄົ້ນຫາເລກທີ, ເລື່ອງ, ຄຳເຫັນ...">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-weight:600; cursor:pointer; color:var(--navy);">
+            <input type="checkbox" id="showDoneFollow" style="width:auto;">
+            <span>ສະແດງວຽກທີ່ສຳເລັດແລ້ວນຳ</span>
+          </label>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>ເລກທີ</th><th>ເລື່ອງ</th><th>ກຳນົດວັນທີ</th><th>ສະຖານະ</th><th>ຄຳເຫັນ/ມອບໝາຍ</th></tr>
+              <tr>
+                <th style="width:12%">ເລກທີ / ກຳນົດ</th>
+                <th style="width:26%">ເລື່ອງ</th>
+                <th style="width:18%">ປັບສະຖານະໄວ</th>
+                <th style="width:32%">ຄຳເຫັນຜູ້ບໍລິຫານ / ມອບໝາຍ</th>
+                <th style="width:12%">ບັນທຶກ</th>
+              </tr>
             </thead>
             <tbody id="followTable"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ລາຍງານສະຖິຕິ -->
+    <section class="page" id="page-reports">
+      <div class="page-head no-print">
+        <div>
+          <h2>ລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ</h2>
+          <p>ສັງລວມຂໍ້ມູນສະຖິຕິປະຈຳເດືອນ / ປະຈຳປີ ແລະ ສັ່ງພິມບົດລາຍງານ</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" id="exportReportCsvBtn">⬇ ສົ່ງອອກ CSV ລາຍງານ</button>
+          <button type="button" class="btn primary" id="printReportBtn">🖨️ ພິມບົດລາຍງານ (A4)</button>
+        </div>
+      </div>
+
+      <div class="panel no-print">
+        <div class="toolbar" style="margin-bottom:0; align-items:flex-end;">
+          <div class="field" style="min-width:170px;">
+            <label>ຮູບແບບລາຍງານ</label>
+            <select id="reportPeriodType">
+              <option value="month">ປະຈຳເດືອນ</option>
+              <option value="year">ປະຈຳປີ</option>
+              <option value="all">ທັງໝົດໃນລະບົບ</option>
+            </select>
+          </div>
+          <div class="field" id="reportMonthWrap" style="min-width:170px;">
+            <label>ເລືອກເດືອນ</label>
+            <select id="reportMonth">
+              <option value="01">ເດືອນ 1 (ມັງກອນ)</option>
+              <option value="02">ເດືອນ 2 (ກຸມພາ)</option>
+              <option value="03">ເດືອນ 3 (ມີນາ)</option>
+              <option value="04">ເດືອນ 4 (ເມສາ)</option>
+              <option value="05">ເດືອນ 5 (ພຶດສະພາ)</option>
+              <option value="06">ເດືອນ 6 (ມິຖຸນາ)</option>
+              <option value="07">ເດືອນ 7 (ກໍລະກົດ)</option>
+              <option value="08">ເດືອນ 8 (ສິງຫາ)</option>
+              <option value="09">ເດືອນ 9 (ກັນຍາ)</option>
+              <option value="10">ເດືອນ 10 (ຕຸລາ)</option>
+              <option value="11">ເດືອນ 11 (ພະຈິກ)</option>
+              <option value="12">ເດືອນ 12 (ທັນວາ)</option>
+            </select>
+          </div>
+          <div class="field" id="reportYearWrap" style="min-width:130px;">
+            <label>ເລືອກປີ</label>
+            <select id="reportYear"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="report-official-head">
+        <div class="nation">ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ</div>
+        <div class="motto">ສັນຕິພາບ ເອກະລາດ ປະຊາທິປະໄຕ ເອກະພາບ ວັດທະນາຖາວອນ</div>
+        <div class="rep-title" id="reportHeaderTitle">ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ</div>
+        <div class="smalltext muted" id="reportHeaderSub"></div>
+      </div>
+
+      <div class="cards">
+        <div class="stat"><div class="label">ເອກະສານຂາເຂົ້າທັງໝົດ</div><div class="num" id="rep-total">0</div><div class="sub">ສະບັບ</div></div>
+        <div class="stat"><div class="label">ລໍຖ້າພິຈາລະນາ</div><div class="num" id="rep-wait">0</div><div class="sub" id="rep-wait-pct">0%</div></div>
+        <div class="stat"><div class="label">ກຳລັງດຳເນີນ</div><div class="num" id="rep-review">0</div><div class="sub" id="rep-review-pct">0%</div></div>
+        <div class="stat"><div class="label">ສຳເລັດແລ້ວ</div><div class="num" id="rep-done">0</div><div class="sub" id="rep-done-pct">0%</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h3>1. ສະຖິຕິແຍກຕາມປະເພດເອກະສານ</h3>
+          <div class="table-wrap">
+            <table style="min-width:0;">
+              <thead>
+                <tr><th>ລ/ດ</th><th>ປະເພດເອກະສານ</th><th>ຈຳນວນ (ສະບັບ)</th><th>ອັດຕາສ່ວນ</th></tr>
+              </thead>
+              <tbody id="reportTypeTable"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>2. ສະຖິຕິແຍກຕາມສະຖານະການດຳເນີນງານ</h3>
+          <div class="table-wrap">
+            <table style="min-width:0;">
+              <thead>
+                <tr><th>ລ/ດ</th><th>ສະຖານະ</th><th>ຈຳນວນ (ສະບັບ)</th><th>ອັດຕາສ່ວນ</th></tr>
+              </thead>
+              <tbody id="reportStatusTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>3. ບັນຊີລາຍການເອກະສານຂາເຂົ້າໃນໄລຍະລາຍງານ</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ລ/ດ</th><th>ເລກທີ / ວັນທີ</th><th>ປະເພດ</th><th>ເລື່ອງ</th><th>ພາກສ່ວນສົ່ງ</th><th>ສະຖານະ</th><th>ຜູ້ຮັບ/ແກ້ໄຂ</th></tr>
+            </thead>
+            <tbody id="reportDetailTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="report-sign-footer">
+        <div>
+          <b>ຫົວໜ້າຫ້ອງການ / ຜູ້ຊີ້ນຳ</b><br><br><br><br>
+          ..........................................
+        </div>
+        <div>
+          <span id="reportPrintDateLine"></span><br>
+          <b>ຜູ້ສັງລວມລາຍງານ</b><br><br><br><br>
+          ..........................................
         </div>
       </div>
     </section>
@@ -840,6 +1023,17 @@
   <div class="a4-sheet" id="a4Preview"></div>
 </div>
 
+<!-- ໜ້າຕ່າງປະຫວັດການເຄື່ອນໄຫວເອກະສານ (Audit Log) -->
+<div class="viewer-modal" id="auditModal">
+  <div class="viewer-box" style="max-width:620px;">
+    <div class="viewer-head">
+      <strong id="auditModalTitle">📜 ປະຫວັດການເຄື່ອນໄຫວ (Audit Log)</strong>
+      <button type="button" class="btn small danger" id="closeAuditBtn">✕ ປິດ</button>
+    </div>
+    <ul class="audit-timeline" id="auditTimelineList"></ul>
+  </div>
+</div>
+
 <!-- ໜ້າຕ່າງເປີດເບິ່ງໄຟລ໌ຕົ້ນສະບັບ (PDF / ຮູບພາບ) -->
 <div class="viewer-modal" id="fileViewerModal">
   <div class="viewer-box">
@@ -944,6 +1138,7 @@
     $('page-' + name).classList.add('active');
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === name));
     if (name === 'analysis') updateAnalysisSource();
+    if (name === 'reports') renderReports();
   }
   document.querySelectorAll('.nav').forEach(n => n.onclick = () => showPage(n.dataset.page));
 
@@ -970,11 +1165,14 @@
     const q = ($('searchDocs')?.value || '').toLowerCase();
     const st = $('filterStatus')?.value || '';
     const isAdmin = currentUser?.role === 'admin';
-    const filtered = docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary].join(' ').toLowerCase().includes(q));
+    const filtered = docs.filter(d => (!st || d.status === st) && [d.docNo, d.subject, d.sender, d.fileName, d.summary, d.createdBy, d.updatedBy].join(' ').toLowerCase().includes(q));
 
     $('docsTable').innerHTML = filtered.length
       ? filtered.map(d => {
           const hasFile = !!(d.fileUrl || d.hasCloudFile || d.fileBlob);
+          const creator = d.createdBy || 'ບໍ່ລະບຸ';
+          const editor = d.updatedBy || creator;
+          const editTime = d.updatedAt ? fmtDateTime(d.updatedAt) : fmtDateTime(d.createdAt);
           return `
           <tr>
             <td><b>${esc(d.docNo || '—')}</b><br><span class="muted">${fmtDate(d.docDate)}</span></td>
@@ -985,9 +1183,14 @@
             </td>
             <td>${esc(d.sender || '—')}</td>
             <td>${statusBadge(d.status)}</td>
+            <td style="font-size:11.5px; line-height:1.5;">
+              <div>📥 ຮັບ: <b>${esc(creator)}</b></div>
+              <div class="muted">✏️ ຫຼ້າສຸດ: ${esc(editor)} (${editTime})</div>
+            </td>
             <td>
               <div class="actions">
                 ${hasFile ? `<button class="btn small" style="background:#e8f1ff; color:var(--blue); border-color:#b8d4f5;" onclick="viewOriginalFile('${d.id}')">👁️ ໄຟລ໌</button>` : ''}
+                <button class="btn small" onclick="openAuditModal('${d.id}')" title="ເບິ່ງປະຫວັດການເຄື່ອນໄຫວ">📜</button>
                 <button class="btn small" onclick="editDoc('${d.id}')">ເບິ່ງ/ແກ້</button>
                 <button class="btn small gold" onclick="openPrintDoc('${d.id}', 'tracking')">🖨️ ພິມ</button>
                 <button class="btn small" onclick="analyzeDoc('${d.id}')">AI</button>
@@ -996,25 +1199,51 @@
             </td>
           </tr>`;
         }).join('')
-      : '<tr><td colspan="5" class="empty">ບໍ່ພົບເອກະສານ</td></tr>';
+      : '<tr><td colspan="6" class="empty">ບໍ່ພົບເອກະສານ</td></tr>';
 
-    // ໜ້າຕິດຕາມວຽກ
-    $('followTable').innerHTML = pending.length
-      ? pending.map(d => `
+    // ໜ້າຕິດຕາມວຽກ (ອັບເດດສະຖານະໄວ + ບັນທຶກຄຳເຫັນຜູ້ບໍລິຫານ)
+    const fq = ($('searchFollow')?.value || '').toLowerCase();
+    const showDone = $('showDoneFollow')?.checked || false;
+    const followList = docs.filter(d => (showDone || d.status !== 'done') && [d.docNo, d.subject, d.sender, d.comment].join(' ').toLowerCase().includes(fq));
+
+    $('followTable').innerHTML = followList.length
+      ? followList.map(d => `
           <tr>
-            <td>${esc(d.docNo || '—')}</td>
-            <td>${esc(d.subject || d.fileName || '—')}</td>
-            <td>${fmtDate(d.deadline)}</td>
-            <td>${statusBadge(d.status)}</td>
-            <td>${esc(d.comment || '—')}</td>
+            <td>
+              <b>${esc(d.docNo || '—')}</b><br>
+              <span class="muted">ກຳນົດ: ${fmtDate(d.deadline)}</span><br>
+              <div style="margin-top:4px;">${statusBadge(d.status)}</div>
+            </td>
+            <td>
+              <div class="record-title">${esc(d.subject || d.fileName || '—')}</div>
+              <div class="muted" style="margin-top:3px;">ຈາກ: ${esc(d.sender || '—')}</div>
+            </td>
+            <td>
+              <select id="followStatus_${d.id}" onchange="quickSaveFollowup('${d.id}', true)" style="padding:6px 8px; font-size:12px; margin-bottom:6px;">
+                <option value="wait" ${d.status === 'wait' ? 'selected' : ''}>⏳ ລໍຖ້າພິຈາລະນາ</option>
+                <option value="review" ${d.status === 'review' ? 'selected' : ''}>🔄 ກຳລັງດຳເນີນ</option>
+                <option value="done" ${d.status === 'done' ? 'selected' : ''}>✅ ສຳເລັດແລ້ວ</option>
+              </select>
+              ${d.status !== 'done' ? `<button type="button" class="btn small" style="width:100%; background:#e5f6ee; color:var(--green); border-color:#a8dfc5;" onclick="markFollowDone('${d.id}')">✅ ປິດວຽກສຳເລັດ</button>` : ''}
+            </td>
+            <td>
+              <textarea id="followComment_${d.id}" class="quick-comment-input" placeholder="ພິມຄຳເຫັນຊີ້ນຳຂອງຜູ້ບໍລິຫານ ຫຼື ພາກສ່ວນທີ່ໄດ້ຮັບມອບໝາຍ...">${esc(d.comment || '')}</textarea>
+            </td>
+            <td>
+              <div class="actions" style="flex-direction:column;">
+                <button type="button" class="btn small primary" onclick="quickSaveFollowup('${d.id}', false)">💾 ບັນທຶກ</button>
+                <button type="button" class="btn small gold" onclick="openPrintDoc('${d.id}', 'tracking')">🖨️ ພິມ</button>
+              </div>
+            </td>
           </tr>`).join('')
-      : '<tr><td colspan="5" class="empty">ບໍ່ມີວຽກຄ້າງ</td></tr>';
+      : '<tr><td colspan="5" class="empty">ບໍ່ມີລາຍການຕິດຕາມວຽກ</td></tr>';
 
     // ຕົວເລືອກໜ້າ AI
     const sel = $('analysisDoc'), prev = sel.value;
     sel.innerHTML = docs.map(d => `<option value="${d.id}">${esc((d.docNo ? d.docNo + ' – ' : '') + (d.subject || d.fileName || 'ເອກະສານ'))}</option>`).join('');
     if (docs.some(d => d.id === prev)) sel.value = prev;
     updateAnalysisSource();
+    if ($('page-reports')?.classList.contains('active')) renderReports();
   }
 
   // --- 4. Upload, File Reading & Form Handling ---
@@ -1380,6 +1609,7 @@
     btn.disabled = true;
     btn.textContent = '⏳ ກຳລັງບັນທຶກ ແລະ ອັບໂຫຼດໄຟລ໌...';
 
+    const isEdit = Boolean(btn.dataset.edit);
     const id = btn.dataset.edit || crypto.randomUUID();
     const old = docs.find(d => d.id === id) || {};
     let cloudFileMeta = {
@@ -1416,7 +1646,14 @@
         fileBlob: selectedFile || old.fileBlob || null,
         createdAt: old.createdAt || Date.now(),
         createdDate: old.createdDate || new Date().toISOString().slice(0, 10),
-        updatedAt: Date.now()
+        createdBy: old.createdBy || getActorName(),
+        updatedAt: Date.now(),
+        updatedBy: getActorName(),
+        auditLogs: appendAuditLog(
+          old,
+          isEdit ? 'ແກ້ໄຂຂໍ້ມູນເອກະສານ' : 'ຮັບເອກະສານເຂົ້າລະບົບ',
+          `ສະຖານະ: ${statusName($('docStatus').value)}${selectedFile ? ` · ແນບໄຟລ໌: ${selectedFile.name}` : ''}`
+        )
       };
 
       await dbPut(record);
@@ -1665,7 +1902,10 @@
   $('tabTracking').onclick = () => { printState.mode = 'tracking'; renderPrintSheet(); };
   $('tabLiaison').onclick = () => { printState.mode = 'liaison'; renderPrintSheet(); };
   $('closePrintBtn').onclick = () => $('printModal').classList.remove('open');
-  $('doPrintBtn').onclick = () => window.print();
+  $('doPrintBtn').onclick = () => {
+    document.body.classList.remove('printing-report');
+    window.print();
+  };
 
   window.removeDoc = async id => {
     if (currentUser?.role !== 'admin') return toast('ສະເພາະ Admin ເທົ່ານັ້ນທີ່ສາມາດລົບເອກະສານໄດ້');
@@ -2616,7 +2856,263 @@
     };
   }
 
-  // --- 10. Initialize App ---
+  // --- 10. Audit Log, Quick Follow-up & Monthly/Yearly Statistics Report ---
+  const getActorName = () => currentUser ? `${currentUser.fullName || currentUser.username}` : 'ຜູ້ໃຊ້ທົ່ວໄປ';
+
+  const fmtDateTime = ts => {
+    if (!ts) return '—';
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  function appendAuditLog(docObj, action, detail = '') {
+    const existing = Array.isArray(docObj?.auditLogs) ? [...docObj.auditLogs] : [];
+    existing.push({
+      time: Date.now(),
+      user: getActorName(),
+      action,
+      detail
+    });
+    return existing;
+  }
+
+  window.openAuditModal = id => {
+    const d = docs.find(x => x.id === id);
+    if (!d) return;
+    $('auditModalTitle').textContent = `📜 ປະຫວັດເອກະສານ: ${d.docNo || d.subject || ''}`;
+
+    let logs = Array.isArray(d.auditLogs) && d.auditLogs.length ? d.auditLogs : [
+      {
+        time: d.createdAt || Date.now(),
+        user: d.createdBy || 'ບໍ່ລະບຸ',
+        action: 'ຮັບເອກະສານເຂົ້າລະບົບ',
+        detail: `ສະຖານະເລີ່ມຕົ້ນ: ${statusName(d.status)}`
+      }
+    ];
+
+    $('auditTimelineList').innerHTML = [...logs].reverse().map(item => `
+      <li class="audit-item">
+        <div style="font-weight:700; color:var(--navy); font-size:13px;">${esc(item.action)}</div>
+        <div class="smalltext muted">👤 ໂດຍ: <b>${esc(item.user)}</b> · 🕒 ${fmtDateTime(item.time)}</div>
+        ${item.detail ? `<div class="smalltext" style="margin-top:2px; color:#33475b;">${esc(item.detail)}</div>` : ''}
+      </li>
+    `).join('');
+
+    $('auditModal').classList.add('open');
+  };
+
+  if ($('closeAuditBtn')) {
+    $('closeAuditBtn').onclick = () => $('auditModal').classList.remove('open');
+  }
+
+  // ອັບເດດສະຖານະ ແລະ ຄຳເຫັນຜູ້ບໍລິຫານໄວໃນໜ້າຕິດຕາມວຽກ
+  window.quickSaveFollowup = async (id, isStatusOnly = false) => {
+    const d = docs.find(x => x.id === id);
+    if (!d) return;
+    const newStatus = $('followStatus_' + id)?.value || d.status;
+    const newComment = ($('followComment_' + id)?.value ?? d.comment ?? '').trim();
+
+    const changes = [];
+    if (newStatus !== d.status) changes.push(`ປ່ຽນສະຖານະເປັນ "${statusName(newStatus)}"`);
+    if (newComment !== (d.comment || '').trim()) changes.push('ອັບເດດຄຳເຫັນຜູ້ບໍລິຫານ/ມອບໝາຍ');
+
+    if (!changes.length) {
+      if (!isStatusOnly) toast('ບໍ່ມີຂໍ້ມູນປ່ຽນແປງ');
+      return;
+    }
+
+    const updatedRecord = {
+      ...d,
+      status: newStatus,
+      comment: newComment,
+      updatedAt: Date.now(),
+      updatedBy: getActorName(),
+      auditLogs: appendAuditLog(d, 'ຕິດຕາມວຽກ / ອັບເດດດ່ວນ', changes.join(' · '))
+    };
+
+    try {
+      await dbPut(updatedRecord);
+      if (rtdb) {
+        await syncDocToFirebase(updatedRecord);
+      } else {
+        await refresh();
+      }
+      toast('✅ ບັນທຶກການອັບເດດວຽກສຳເລັດ');
+    } catch (e) {
+      toast('❌ ບັນທຶກບໍ່ສຳເລັດ: ' + e.message);
+    }
+  };
+
+  window.markFollowDone = async id => {
+    const sel = $('followStatus_' + id);
+    if (sel) sel.value = 'done';
+    await window.quickSaveFollowup(id, false);
+  };
+
+  if ($('searchFollow')) $('searchFollow').oninput = render;
+  if ($('showDoneFollow')) $('showDoneFollow').onchange = render;
+
+  // ລະບົບລາຍງານສະຖິຕິປະຈຳເດືອນ / ປະຈຳປີ
+  const LAO_MONTHS = {
+    '01': 'ມັງກອນ', '02': 'ກຸມພາ', '03': 'ມີນາ', '04': 'ເມສາ',
+    '05': 'ພຶດສະພາ', '06': 'ມິຖຸນາ', '07': 'ກໍລະກົດ', '08': 'ສິງຫາ',
+    '09': 'ກັນຍາ', '10': 'ຕຸລາ', '11': 'ພະຈິກ', '12': 'ທັນວາ'
+  };
+
+  function initReportFilters() {
+    const now = new Date();
+    const curYear = String(now.getFullYear());
+    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
+    if ($('reportMonth')) $('reportMonth').value = curMonth;
+    populateReportYears(curYear);
+  }
+
+  function populateReportYears(preferYear = null) {
+    const yearSel = $('reportYear');
+    if (!yearSel) return;
+    const prev = preferYear || yearSel.value || String(new Date().getFullYear());
+    const years = new Set([String(new Date().getFullYear())]);
+    docs.forEach(d => {
+      const ds = d.docDate || d.createdDate || '';
+      if (/^\d{4}/.test(ds)) years.add(ds.slice(0, 4));
+    });
+    const sorted = Array.from(years).sort((a, b) => b.localeCompare(a));
+    yearSel.innerHTML = sorted.map(y => `<option value="${y}">ປີ ${y}</option>`).join('');
+    yearSel.value = sorted.includes(prev) ? prev : sorted[0];
+  }
+
+  function getFilteredReportDocs() {
+    const mode = $('reportPeriodType')?.value || 'month';
+    const year = $('reportYear')?.value || String(new Date().getFullYear());
+    const month = $('reportMonth')?.value || '01';
+
+    return docs.filter(d => {
+      const dateStr = d.docDate || d.createdDate || '';
+      if (mode === 'all') return true;
+      if (mode === 'year') return dateStr.startsWith(year);
+      return dateStr.startsWith(`${year}-${month}`);
+    });
+  }
+
+  function renderReports() {
+    if (!$('page-reports')) return;
+    populateReportYears();
+
+    const mode = $('reportPeriodType')?.value || 'month';
+    const year = $('reportYear')?.value || String(new Date().getFullYear());
+    const month = $('reportMonth')?.value || '01';
+
+    if ($('reportMonthWrap')) $('reportMonthWrap').style.display = mode === 'month' ? 'flex' : 'none';
+    if ($('reportYearWrap')) $('reportYearWrap').style.display = mode === 'all' ? 'none' : 'flex';
+
+    const titleText = mode === 'month'
+      ? `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ ປະຈຳເດືອນ ${LAO_MONTHS[month] || month} ປີ ${year}`
+      : mode === 'year'
+        ? `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າ ປະຈຳປີ ${year}`
+        : `ບົດລາຍງານສະຖິຕິເອກະສານຂາເຂົ້າທັງໝົດໃນລະບົບ`;
+
+    $('reportHeaderTitle').textContent = titleText;
+    $('reportHeaderSub').textContent = `ສັງລວມຂໍ້ມູນວັນທີ: ${getTodaySlashDate()} · ຜູ້ສັງລວມ: ${getActorName()}`;
+    if ($('reportPrintDateLine')) {
+      const orgPrefix = getPrintPrefs().orgLevel === 'district' ? 'ຫ້ອງການ ສກມ' : 'ພະແນກ ສກຂ';
+      $('reportPrintDateLine').textContent = `${orgPrefix}, ວັນທີ ${getTodaySlashDate()}`;
+    }
+
+    const list = getFilteredReportDocs();
+    const total = list.length;
+    const waitCnt = list.filter(d => d.status === 'wait').length;
+    const revCnt = list.filter(d => d.status === 'review').length;
+    const doneCnt = list.filter(d => d.status === 'done').length;
+    const pct = n => total ? ((n / total) * 100).toFixed(1) + '%' : '0%';
+
+    $('rep-total').textContent = total;
+    $('rep-wait').textContent = waitCnt;
+    $('rep-wait-pct').textContent = pct(waitCnt);
+    $('rep-review').textContent = revCnt;
+    $('rep-review-pct').textContent = pct(revCnt);
+    $('rep-done').textContent = doneCnt;
+    $('rep-done-pct').textContent = pct(doneCnt);
+
+    // 1. ແຍກຕາມປະເພດ
+    const typeCounts = {};
+    list.forEach(d => {
+      const t = d.docType || 'ອື່ນໆ';
+      typeCounts[t] = (typeCounts[t] || 0) + 1;
+    });
+    const typeEntries = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
+    $('reportTypeTable').innerHTML = typeEntries.length
+      ? typeEntries.map(([type, cnt], i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><b>${esc(type)}</b></td>
+            <td>${cnt}</td>
+            <td>${pct(cnt)}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="4" class="empty">ບໍ່ມີຂໍ້ມູນໃນໄລຍະນີ້</td></tr>';
+
+    // 2. ແຍກຕາມສະຖານະ
+    const statusRows = [
+      ['ລໍຖ້າພິຈາລະນາ', waitCnt],
+      ['ກຳລັງດຳເນີນ', revCnt],
+      ['ສຳເລັດແລ້ວ', doneCnt]
+    ];
+    $('reportStatusTable').innerHTML = statusRows.map(([label, cnt], i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><b>${label}</b></td>
+        <td>${cnt}</td>
+        <td>${pct(cnt)}</td>
+      </tr>`).join('');
+
+    // 3. ບັນຊີລາຍລະອຽດ
+    $('reportDetailTable').innerHTML = list.length
+      ? list.map((d, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><b>${esc(d.docNo || '—')}</b><br><span class="muted">${fmtDate(d.docDate)}</span></td>
+            <td>${esc(d.docType || '—')}</td>
+            <td>${esc(d.subject || d.fileName || '—')}</td>
+            <td>${esc(d.sender || '—')}</td>
+            <td>${statusName(d.status)}</td>
+            <td>${esc(d.updatedBy || d.createdBy || '—')}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="7" class="empty">ບໍ່ມີເອກະສານຂາເຂົ້າໃນໄລຍະທີ່ເລືອກ</td></tr>';
+  }
+
+  if ($('reportPeriodType')) $('reportPeriodType').onchange = renderReports;
+  if ($('reportMonth')) $('reportMonth').onchange = renderReports;
+  if ($('reportYear')) $('reportYear').onchange = renderReports;
+
+  if ($('printReportBtn')) {
+    $('printReportBtn').onclick = () => {
+      renderReports();
+      document.body.classList.add('printing-report');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-report'), 800);
+    };
+    window.addEventListener('afterprint', () => document.body.classList.remove('printing-report'));
+  }
+
+  if ($('exportReportCsvBtn')) {
+    $('exportReportCsvBtn').onclick = () => {
+      const list = getFilteredReportDocs();
+      if (!list.length) return toast('ບໍ່ມີຂໍ້ມູນລາຍງານໃຫ້ສົ່ງອອກ');
+      const rows = [
+        ['ລ/ດ', 'ເລກທີ', 'ວັນທີ', 'ປະເພດ', 'ເລື່ອງ', 'ພາກສ່ວນສົ່ງ', 'ສະຖານະ', 'ຄຳເຫັນ/ມອບໝາຍ', 'ຜູ້ຮັບເອກະສານ', 'ຜູ້ແກ້ໄຂຫຼ້າສຸດ'],
+        ...list.map((d, i) => [
+          i + 1, d.docNo, d.docDate, d.docType, d.subject, d.sender,
+          statusName(d.status), d.comment, d.createdBy || '', d.updatedBy || ''
+        ])
+      ];
+      const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const mode = $('reportPeriodType')?.value || 'month';
+      const suffix = mode === 'month' ? `${$('reportYear').value}-${$('reportMonth').value}` : mode === 'year' ? $('reportYear').value : 'all';
+      downloadFile(csv, `report-incoming-${suffix}.csv`, 'text/csv;charset=utf-8');
+    };
+  }
+
+  // --- 11. Initialize App ---
   (async () => {
     try {
       db = await openDB();
@@ -2625,6 +3121,7 @@
       loadCloudStorageCfg();
       renderLeaderCheckboxes();
       renderUsersTable();
+      initReportFilters();
       applyAuthSession();
       $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
       $('docDate').value = new Date().toISOString().slice(0, 10);
