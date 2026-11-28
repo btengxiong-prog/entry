@@ -1398,10 +1398,28 @@
   }
 
   // --- 3. UI Rendering & Navigation ---
+  async function refreshDashboardStats() {
+    if (sbClient) {
+      await loadSupabaseData(1);
+    } else if (rtdb) {
+      try {
+        const snap = await rtdb.ref('incoming_documents').once('value');
+        const val = snap.val();
+        docs = val ? Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
+      } catch (e) {
+        console.warn('Dashboard Firebase refresh warning:', e);
+      }
+      render();
+    } else {
+      await refresh();
+    }
+  }
+
   function showPage(name) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     $('page-' + name).classList.add('active');
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === name));
+    if (name === 'dashboard') refreshDashboardStats();
     if (name === 'analysis') updateAnalysisSource();
     if (name === 'reports') renderReports();
   }
@@ -3537,7 +3555,7 @@
     };
   }
 
-  function applyAuthSession() {
+  async function applyAuthSession() {
     const saved = localStorage.getItem('docCurrentUser') || sessionStorage.getItem('docCurrentUser');
     try { currentUser = saved ? JSON.parse(saved) : null; } catch { currentUser = null; }
 
@@ -3587,12 +3605,11 @@
     setupUserCreationCascade();
     renderUsersTable();
 
-    if (sbClient) loadSupabaseData(1);
-    else render();
+    await refreshDashboardStats();
   }
 
   if ($('loginForm')) {
-    $('loginForm').onsubmit = e => {
+    $('loginForm').onsubmit = async e => {
       e.preventDefault();
       const u = $('loginUsername').value.trim();
       const p = $('loginPassword').value.trim();
@@ -3612,7 +3629,7 @@
         sessionStorage.setItem('docCurrentUser', sessionData);
       }
       $('loginPassword').value = '';
-      applyAuthSession();
+      await applyAuthSession();
       toast(`ຍິນດີຕ້ອນຮັບ ${found.fullName || found.username}`);
     };
   }
@@ -4233,13 +4250,17 @@
 
   async function refreshSupabaseStats() {
     if (!sbClient) return;
+    if ($('filterProvinceScope') && !$('filterProvinceScope').options.length) {
+      populateOfficeSelectors();
+    }
     const monthPrefix = new Date().toISOString().slice(0, 7) + '-01';
 
     const countWith = async extraFn => {
       let q = sbClient.from('incoming_documents').select('id', { count: 'exact', head: true });
       q = applyOfficeScopeFilter(q);
       if (extraFn) q = extraFn(q);
-      const { count } = await q;
+      const { count, error } = await q;
+      if (error) console.warn('Supabase count error:', error.message);
       return count || 0;
     };
 
