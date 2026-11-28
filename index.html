@@ -1081,19 +1081,27 @@
         <div class="split">
           <div>
             <strong style="color:var(--navy); font-size:13px;">📌 ຂະແໜງ (ສຳລັບຂັ້ນແຂວງ)</strong>
-            <div class="toolbar" style="margin-top:8px;">
+            <div class="toolbar" style="margin-top:8px; margin-bottom:8px;">
               <input id="newSectorInput" placeholder="ຊື່ຂະແໜງໃໝ່..." style="max-width:none; flex:1;">
               <button type="button" class="btn small primary" id="addSectorBtn">＋ ເພີ່ມ</button>
             </div>
-            <div id="sectorsTagList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <div class="toolbar" style="margin-bottom:0; align-items:center;">
+              <select id="sectorsDropdown" style="flex:1; min-width:180px;"></select>
+              <button type="button" class="btn small" onclick="editSubUnitFromDropdown('sectors')" title="ແກ້ໄຂຊື່ຂະແໜງທີ່ເລືອກ">✏️ ແກ້ໄຂ</button>
+              <button type="button" class="btn small danger" onclick="removeSubUnitFromDropdown('sectors')" title="ລຶບຂະແໜງທີ່ເລືອກ">🗑️ ລຶບ</button>
+            </div>
           </div>
           <div>
             <strong style="color:var(--navy); font-size:13px;">📌 ໜ່ວຍງານ (ສຳລັບຂັ້ນເມືອງ)</strong>
-            <div class="toolbar" style="margin-top:8px;">
+            <div class="toolbar" style="margin-top:8px; margin-bottom:8px;">
               <input id="newUnitInput" placeholder="ຊື່ໜ່ວຍງານໃໝ່..." style="max-width:none; flex:1;">
               <button type="button" class="btn small primary" id="addUnitBtn">＋ ເພີ່ມ</button>
             </div>
-            <div id="unitsTagList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <div class="toolbar" style="margin-bottom:0; align-items:center;">
+              <select id="unitsDropdown" style="flex:1; min-width:180px;"></select>
+              <button type="button" class="btn small" onclick="editSubUnitFromDropdown('units')" title="ແກ້ໄຂຊື່ໜ່ວຍງານທີ່ເລືອກ">✏️ ແກ້ໄຂ</button>
+              <button type="button" class="btn small danger" onclick="removeSubUnitFromDropdown('units')" title="ລຶບໜ່ວຍງານທີ່ເລືອກ">🗑️ ລຶບ</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1141,9 +1149,17 @@
           <button type="button" class="btn" id="cancelEditUserBtn" style="display:none;">✕ ຍົກເລີກການແກ້ໄຂ</button>
         </div>
         <div class="table-wrap">
-          <table style="min-width:740px;">
+          <table style="min-width:830px;">
             <thead>
-              <tr><th>ຊື່ຜູ້ໃຊ້</th><th>ຊື່-ນາມສະກຸນ</th><th>ແຂວງ / ເມືອງ</th><th>ຂະແໜງ / ໜ່ວຍງານ</th><th>ສິດ (4 ລະດັບ)</th><th>ຈັດການ</th></tr>
+              <tr>
+                <th>ຊື່ຜູ້ໃຊ້ (Username)</th>
+                <th>ລະຫັດຜ່ານ (Password)</th>
+                <th>ຊື່-ນາມສະກຸນ</th>
+                <th>ແຂວງ / ເມືອງ</th>
+                <th>ຂະແໜງ / ໜ່ວຍງານ</th>
+                <th>ສິດ (4 ລະດັບ)</th>
+                <th>ຈັດການ</th>
+              </tr>
             </thead>
             <tbody id="usersTableBody"></tbody>
           </table>
@@ -3083,38 +3099,78 @@
     }
   }
 
-  function renderSubUnitTags() {
+  function renderSubUnitTags(preferSector = null, preferUnit = null) {
     const cfg = getSubUnitConfig();
-    if ($('sectorsTagList')) {
-      $('sectorsTagList').innerHTML = cfg.sectors.map((name, i) => `
-        <span class="status review" style="display:inline-flex; align-items:center; gap:6px; font-size:12px;">
-          ${esc(name)}
-          <button type="button" onclick="removeSubUnitItem('sectors', ${i})" style="border:0; background:transparent; color:var(--red); cursor:pointer; font-weight:700; padding:0;">✕</button>
-        </span>`).join('');
+    const secSel = $('sectorsDropdown');
+    const unitSel = $('unitsDropdown');
+
+    if (secSel) {
+      const prevSec = preferSector !== null ? preferSector : secSel.value;
+      secSel.innerHTML = cfg.sectors.length
+        ? cfg.sectors.map((name, i) => `<option value="${i}">${i + 1}. ${esc(name)}</option>`).join('')
+        : '<option value="">-- ຍັງບໍ່ມີລາຍຊື່ຂະແໜງ --</option>';
+      if (prevSec !== '' && cfg.sectors[Number(prevSec)] !== undefined) {
+        secSel.value = String(prevSec);
+      }
     }
-    if ($('unitsTagList')) {
-      $('unitsTagList').innerHTML = cfg.units.map((name, i) => `
-        <span class="status done" style="display:inline-flex; align-items:center; gap:6px; font-size:12px;">
-          ${esc(name)}
-          <button type="button" onclick="removeSubUnitItem('units', ${i})" style="border:0; background:transparent; color:var(--red); cursor:pointer; font-weight:700; padding:0;">✕</button>
-        </span>`).join('');
+
+    if (unitSel) {
+      const prevUnit = preferUnit !== null ? preferUnit : unitSel.value;
+      unitSel.innerHTML = cfg.units.length
+        ? cfg.units.map((name, i) => `<option value="${i}">${i + 1}. ${esc(name)}</option>`).join('')
+        : '<option value="">-- ຍັງບໍ່ມີລາຍຊື່ໜ່ວຍງານ --</option>';
+      if (prevUnit !== '' && cfg.units[Number(prevUnit)] !== undefined) {
+        unitSel.value = String(prevUnit);
+      }
     }
   }
 
-  window.removeSubUnitItem = async (type, idx) => {
+  function syncAllSubUnitDropdowns() {
+    if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+    if (typeof populateDocSubUnitSelect === 'function') populateDocSubUnitSelect();
+    if (typeof setupUserCreationCascade === 'function') setupUserCreationCascade();
+  }
+
+  window.editSubUnitFromDropdown = async type => {
+    const sel = $(type === 'sectors' ? 'sectorsDropdown' : 'unitsDropdown');
+    if (!sel || sel.value === '') return toast('ກະລຸນາເລືອກລາຍການທີ່ຕ້ອງການແກ້ໄຂກ່ອນ');
+    const idx = Number(sel.value);
+    const cfg = getSubUnitConfig();
+    const oldName = cfg[type]?.[idx];
+    if (!oldName) return;
+
+    const label = type === 'sectors' ? 'ຂະແໜງ' : 'ໜ່ວຍງານ';
+    const newName = await uiPrompt(`ແກ້ໄຂຊື່${label}`, oldName, `ປ້ອນຊື່${label}ໃໝ່ທີ່ຕ້ອງການປ່ຽນ:`);
+    if (newName === null) return;
+    const trimmed = newName.trim();
+    if (!trimmed) return toast(`ຊື່${label}ຫ້າມວ່າງ`);
+    if (trimmed !== oldName && cfg[type].includes(trimmed)) return toast(`ມີຊື່${label}ນີ້ຢູ່ໃນລາຍຊື່ແລ້ວ`);
+
+    cfg[type][idx] = trimmed;
+    saveSubUnitConfig(cfg);
+    renderSubUnitTags(type === 'sectors' ? idx : null, type === 'units' ? idx : null);
+    syncAllSubUnitDropdowns();
+    toast(`✅ ແກ້ໄຂຊື່${label}ສຳເລັດ`);
+  };
+
+  window.removeSubUnitFromDropdown = async type => {
+    const sel = $(type === 'sectors' ? 'sectorsDropdown' : 'unitsDropdown');
+    if (!sel || sel.value === '') return toast('ກະລຸນາເລືອກລາຍການທີ່ຕ້ອງການລຶບກ່ອນ');
+    const idx = Number(sel.value);
     const cfg = getSubUnitConfig();
     const target = cfg[type]?.[idx];
     if (!target) return;
+
     if (!(await uiConfirm(`ຕ້ອງການລຶບ "${target}" ອອກຈາກລາຍຊື່ບໍ?`, { title: 'ຢືນຢັນການລຶບ', icon: '🗑️', danger: true, okText: 'ລຶບ' }))) return;
     cfg[type].splice(idx, 1);
     saveSubUnitConfig(cfg);
     renderSubUnitTags();
-    if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+    syncAllSubUnitDropdowns();
     toast('ລຶບລາຍຊື່ສຳເລັດ');
   };
 
   if ($('addSectorBtn')) {
-    $('addSectorBtn').onclick = () => {
+    const addSectorAction = () => {
       const val = ($('newSectorInput').value || '').trim();
       if (!val) return toast('ກະລຸນາປ້ອນຊື່ຂະແໜງ');
       const cfg = getSubUnitConfig();
@@ -3122,14 +3178,18 @@
       cfg.sectors.push(val);
       saveSubUnitConfig(cfg);
       $('newSectorInput').value = '';
-      renderSubUnitTags();
-      if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+      renderSubUnitTags(cfg.sectors.length - 1, null);
+      syncAllSubUnitDropdowns();
       toast(`✅ ເພີ່ມ "${val}" ສຳເລັດ`);
     };
+    $('addSectorBtn').onclick = addSectorAction;
+    $('newSectorInput')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addSectorAction(); }
+    });
   }
 
   if ($('addUnitBtn')) {
-    $('addUnitBtn').onclick = () => {
+    const addUnitAction = () => {
       const val = ($('newUnitInput').value || '').trim();
       if (!val) return toast('ກະລຸນາປ້ອນຊື່ໜ່ວຍງານ');
       const cfg = getSubUnitConfig();
@@ -3137,10 +3197,14 @@
       cfg.units.push(val);
       saveSubUnitConfig(cfg);
       $('newUnitInput').value = '';
-      renderSubUnitTags();
-      if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+      renderSubUnitTags(null, cfg.units.length - 1);
+      syncAllSubUnitDropdowns();
       toast(`✅ ເພີ່ມ "${val}" ສຳເລັດ`);
     };
+    $('addUnitBtn').onclick = addUnitAction;
+    $('newUnitInput')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addUnitAction(); }
+    });
   }
 
   function getSubUnitsForOffice(officeId) {
@@ -3172,7 +3236,13 @@
     try {
       const saved = JSON.parse(localStorage.getItem('docSystemUsers') || 'null');
       const list = Array.isArray(saved) && saved.length ? saved : [...DEFAULT_USERS];
-      return list.map(u => ({ ...u, role: normalizeRole(u.role), sub_unit: u.sub_unit || '' }));
+      const defaultOff = localStorage.getItem('docDefaultOfficeId') || 'P-XAY';
+      return list.map(u => ({
+        ...u,
+        role: normalizeRole(u.role),
+        office_id: u.office_id || (normalizeRole(u.role) === 'super_admin' ? 'MIN-EDU' : defaultOff),
+        sub_unit: u.sub_unit || ''
+      }));
     } catch {
       return [...DEFAULT_USERS];
     }
@@ -3300,26 +3370,31 @@
       return '4. 👤 ຜູ້ນຳໃຊ້ທົ່ວໄປ';
     };
 
-    tbody.innerHTML = visibleList.map(({ u, idx }) => {
-      const offObj = allOffices.find(o => o.office_id === u.office_id);
-      const offText = offObj ? `${offObj.office_name} (${offObj.province_name})` : (u.office_id || 'P-XAY');
-      const isAdminBadge = normalizeRole(u.role) !== 'staff';
-      return `
-      <tr>
-        <td><b>${esc(u.username)}</b></td>
-        <td>${esc(u.fullName || '—')}</td>
-        <td class="smalltext">${esc(offText)}</td>
-        <td class="smalltext">${u.sub_unit ? `<b>${esc(u.sub_unit)}</b>` : '<span class="muted">ທຸກຂະແໜງ/ໜ່ວຍງານ</span>'}</td>
-        <td><span class="status ${isAdminBadge ? 'done' : 'review'}">${roleLabel(u.role)}</span></td>
-        <td>
-          <div class="actions">
-            <button type="button" class="btn small" onclick="editSystemUser(${idx})">✏️ ແກ້ສິດ</button>
-            <button type="button" class="btn small" onclick="resetUserPass(${idx})">🔑 ລະຫັດ</button>
-            <button type="button" class="btn small danger" onclick="deleteSystemUser(${idx})">ລົບ</button>
-          </div>
-        </td>
-      </tr>`;
-    }).join('');
+    tbody.innerHTML = visibleList.length
+      ? visibleList.map(({ u, idx }) => {
+          const offObj = allOffices.find(o => o.office_id === u.office_id);
+          const offText = offObj ? `${offObj.office_name} (${offObj.province_name})` : (u.office_id || 'P-XAY');
+          const isAdminBadge = normalizeRole(u.role) !== 'staff';
+          return `
+          <tr>
+            <td><b style="color:var(--navy);">${esc(u.username)}</b></td>
+            <td>
+              <code style="background:#f1f5f9; border:1px solid #d6e0ea; padding:3px 8px; border-radius:6px; font-weight:700; color:#172638; font-size:12px;">${esc(u.password)}</code>
+            </td>
+            <td>${esc(u.fullName || '—')}</td>
+            <td class="smalltext">${esc(offText)}</td>
+            <td class="smalltext">${u.sub_unit ? `<b>${esc(u.sub_unit)}</b>` : '<span class="muted">ທຸກຂະແໜງ/ໜ່ວຍງານ</span>'}</td>
+            <td><span class="status ${isAdminBadge ? 'done' : 'review'}">${roleLabel(u.role)}</span></td>
+            <td>
+              <div class="actions">
+                <button type="button" class="btn small" onclick="editSystemUser(${idx})">✏️ ແກ້ສິດ</button>
+                <button type="button" class="btn small" onclick="resetUserPass(${idx})">🔑 ລະຫັດ</button>
+                <button type="button" class="btn small danger" onclick="deleteSystemUser(${idx})">ລົບ</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('')
+      : '<tr><td colspan="7" class="empty">ຍັງບໍ່ມີລາຍຊື່ຜູ້ໃຊ້ງານໃນຂອບເຂດນີ້</td></tr>';
   }
 
   let editingUserIndex = null;
