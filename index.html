@@ -7,6 +7,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
     :root {
       --navy: #12345a; --blue: #2463a6; --gold: #d6a94b;
@@ -251,6 +253,100 @@
       .page-head { flex-direction: column; }
       .page-head h2 { font-size: 19px; }
     }
+
+    /* Print Preview Modal & A4 Half-Cut Official Forms */
+    .print-modal {
+      position: fixed; inset: 0; background: #0d1f33cc; z-index: 999;
+      display: none; flex-direction: column; align-items: center;
+      overflow-y: auto; padding: 16px;
+    }
+    .print-modal.open { display: flex; }
+    .print-bar {
+      width: 100%; max-width: 210mm; background: #fff; border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; box-shadow: 0 6px 24px #0003;
+    }
+    .print-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .a4-sheet {
+      width: 210mm; height: 296mm; background: #fff; color: #000;
+      padding: 6mm 10mm; box-sizing: border-box;
+      font-family: "Phetsarath OT", "Noto Sans Lao", serif;
+      font-size: 13px; line-height: 1.45;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 10px 30px #0005;
+    }
+    .slip-half {
+      height: 138mm; display: flex; flex-direction: column;
+      box-sizing: border-box; padding: 0 1px; overflow: hidden;
+    }
+    .cut-line {
+      border-top: 1.5px dashed #000; width: 100%; margin: 1.5mm 0; height: 0;
+    }
+    .slip-title {
+      text-align: center; font-size: 16.5px; font-weight: 700; margin-bottom: 3px;
+    }
+    .slip-line {
+      display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px;
+      margin-bottom: 3px; font-size: 13px;
+    }
+    .dot-fill {
+      flex: 1; border-bottom: 1px dotted #000; min-width: 30px;
+      text-align: center; font-weight: 700; padding: 0 4px; height: 18px;
+    }
+    .slip-checks {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+      margin-bottom: 4px; font-size: 12.5px;
+    }
+    .chk-item {
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none;
+    }
+    .chk-box {
+      width: 15px; height: 15px; border: 1.2px solid #000;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; line-height: 1; background: #fff;
+    }
+    .slip-table {
+      width: 100%; min-width: 0; max-width: 100%; flex: 1;
+      border-collapse: collapse; table-layout: fixed; box-sizing: border-box;
+      border: 1.5px solid #000; margin-top: 2px;
+    }
+    .slip-table th, .slip-table td {
+      border: 1.2px solid #000; padding: 5px 8px; vertical-align: top;
+      color: #000; background: #fff; font-size: 12.5px;
+    }
+    .slip-table th {
+      text-align: center; font-weight: 700; line-height: 1.35; vertical-align: middle;
+    }
+    .slip-leader-row {
+      display: flex; justify-content: space-around; align-items: center;
+      gap: 6px; flex-wrap: wrap; font-weight: 400;
+    }
+    .slip-left-cell {
+      display: flex; flex-direction: column; justify-content: space-between;
+      height: 100%; gap: 6px;
+    }
+    .slip-comment-body {
+      white-space: pre-wrap; word-break: break-word; line-height: 1.48;
+      font-size: 12.5px; outline: none;
+    }
+    .slip-sign-box {
+      align-self: flex-end; text-align: center; min-width: 55%;
+      font-size: 12.5px; line-height: 1.45; padding-bottom: 26px;
+    }
+    .slip-sign-date {
+      outline: none;
+    }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: #fff !important; height: auto !important; overflow: visible !important; }
+      header, .shell, .toast, .print-bar { display: none !important; }
+      .print-modal {
+        position: static !important; display: block !important;
+        padding: 0 !important; background: #fff !important; overflow: visible !important;
+      }
+      .a4-sheet { box-shadow: none !important; margin: 0 !important; }
+    }
   </style>
 </head>
 <body>
@@ -263,7 +359,10 @@
       <p>ລະບົບຈັດການເອກະສານຂາເຂົ້າ</p>
     </div>
   </div>
-  <div class="header-right">ຫ້ອງການພະແນກ<br><span id="today"></span></div>
+  <div class="header-right">
+    ຫ້ອງການພະແນກ<br><span id="today"></span>
+    <div id="syncBadge" style="margin-top:5px; display:inline-block; padding:2px 9px; border-radius:20px; background:#ffffff20; border:1px solid #ffffff40; font-size:11px;">⚪ ໂໝດໃນເຄື່ອງ (Local)</div>
+  </div>
 </header>
 
 <div class="shell">
@@ -363,6 +462,39 @@
                 <option value="done">ສຳເລັດແລ້ວ</option>
               </select>
             </div>
+            <div class="field">
+              <label>ລະດັບຄວາມດ່ວນ/ລັບ (ສຳລັບໃບຕິດຕາມ)</label>
+              <select id="docPriority">
+                <option value="ທຳມະດາ">ທຳມະດາ</option>
+                <option value="ດ່ວນ">ດ່ວນ</option>
+                <option value="ດ່ວນທີ່ສຸດ">ດ່ວນທີ່ສຸດ</option>
+                <option value="ລັບ">ລັບ</option>
+                <option value="ລັບທີ່ສຸດ">ລັບທີ່ສຸດ</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>ຈຸດປະສົງ (ສຳລັບໃບຕິດຕາມ)</label>
+              <select id="docPurpose">
+                <option value="ຂໍຄຳເຫັນຊີ້ນຳ">ຂໍຄຳເຫັນຊີ້ນຳ</option>
+                <option value="ຂໍລາຍເຊັນ">ຂໍລາຍເຊັນ</option>
+                <option value="ລາຍງານ">ລາຍງານ</option>
+                <option value="ຂໍອະນຸມັດ">ຂໍອະນຸມັດ</option>
+                <option value="ຈັດຕັ້ງປະຕິບັດ">ຈັດຕັ້ງປະຕິບັດ</option>
+                <option value="ເພື່ອຊາບ">ເພື່ອຊາບ</option>
+              </select>
+            </div>
+            <div class="field full">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label>ສະເໜີຄະນະນຳພະແນກ (ຕິ๊กເລືອກໄດ້ຫຼາຍທ່ານ)</label>
+                <button type="button" class="btn small" id="toggleManageLeadersBtn">⚙️ ຈັດການລາຍຊື່</button>
+              </div>
+              <div id="manageLeadersBar" style="display:none; gap:8px; align-items:center; flex-wrap:wrap; background:#f8fbff; border:1px solid var(--line); padding:8px 10px; border-radius:8px; margin-top:4px;">
+                <input id="newLeaderName" placeholder="ພິມຊື່ຄະນະນຳໃໝ່..." style="max-width:240px; padding:6px 10px; font-size:13px;">
+                <button type="button" class="btn small primary" id="addLeaderBtn">＋ ເພີ່ມຊື່</button>
+                <span class="smalltext muted">ກົດ ✏️ ເພື່ອແກ້ໄຂ ຫຼື ✕ ເພື່ອລຶບລາຍຊື່</span>
+              </div>
+              <div id="leaderCheckboxes" style="display:flex; gap:12px; flex-wrap:wrap; padding:6px 0;"></div>
+            </div>
             <div class="field full">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <label>ເນື້ອໃນຂໍຄຳເຫັນນຳຄະນະນຳພະແນກ (AI ຮ່າງອັດຕະໂນມັດ)</label>
@@ -375,8 +507,10 @@
             </div>
           </div>
           <div class="actions" style="margin-top:15px">
-            <button class="btn primary" id="saveBtn">💾 ບັນທຶກເອກະສານ</button>
-            <button class="btn" id="clearBtn">ລ້າງຟອມ</button>
+            <button type="button" class="btn primary" id="saveBtn">💾 ບັນທຶກເອກະສານ</button>
+            <button type="button" class="btn gold" id="printTrackingBtn">🖨️ ພິມໃບຕິດຕາມ</button>
+            <button type="button" class="btn gold" id="printLiaisonBtn">🖨️ ພິມໃບກິດສຳພັນ</button>
+            <button type="button" class="btn" id="clearBtn">ລ້າງຟອມ</button>
           </div>
         </div>
       </div>
@@ -524,6 +658,29 @@
       </div>
 
       <div class="panel">
+        <h3>🔥 ເຊື່ອມຕໍ່ Firebase Realtime Database (ຊິ້ງຂໍ້ມູນຫຼາຍເຄື່ອງແບບ Realtime)</h3>
+        <p class="muted smalltext">ວາງໂຄດ <b>firebaseConfig</b> ທີ່ຄັດລອກມາຈາກ Firebase Console (Project Settings) ລົງໃນຫ້ອງລຸ່ມນີ້ ເພື່ອໃຫ້ຂໍ້ມູນເອກະສານຊິ້ງຫາກັນທຸກເຄື່ອງທັນທີ:</p>
+        <div class="field">
+          <label>Firebase Config (JSON ຫຼື ໂຄດ const firebaseConfig = { ... })</label>
+          <textarea id="firebaseConfigInput" style="min-height:125px; font-family:monospace; font-size:12px;" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "your-app.firebaseapp.com",
+  "databaseURL": "https://your-app-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "projectId": "your-app",
+  "storageBucket": "your-app.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'></textarea>
+        </div>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="btn primary" id="saveFirebaseBtn">💾 ບັນທຶກ &amp; ເຊື່ອມຕໍ່ Realtime</button>
+          <button type="button" class="btn gold" id="pushLocalToCloudBtn">☁️ ອັບໂຫຼດຂໍ້ມູນໃນເຄື່ອງຂຶ້ນ Cloud</button>
+          <button type="button" class="btn danger" id="disconnectFirebaseBtn">🔌 ຕັດການເຊື່ອມຕໍ່</button>
+        </div>
+        <div id="firebaseStatusText" class="smalltext" style="margin-top:10px; font-weight:700;"></div>
+      </div>
+
+      <div class="panel">
         <h3>ສຳຮອງ ແລະ ກູ້ຄືນຂໍ້ມູນ</h3>
         <p class="muted smalltext">ສຳຮອງລາຍການເອກະສານ ແລະ ໄຟລ໌ທີ່ເກັບໄວ້ໃນ Browser ເປັນ JSON. ການສຳຮອງນີ້ລວມເອກະສານແລະໄຟລ໌ທີ່ອັບໂຫຼດ.</p>
         <div class="actions">
@@ -547,6 +704,28 @@
     </footer>
   </main>
 </div>
+
+<!-- ໜ້າຕ່າງສະແດງຕົວຢ່າງກ່ອນພິມເຈ້ຍ A4 ຂັ້ນກາງ -->
+<div class="print-modal" id="printModal">
+  <div class="print-bar">
+    <div class="print-tabs">
+      <button type="button" class="btn small primary" id="tabTracking">1. ໃບຕິດຕາມເອກະສານ</button>
+      <button type="button" class="btn small" id="tabLiaison">2. ໃບກິດສຳພັນ</button>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <select id="printOrgLevel" style="width:auto; padding:6px 10px; font-size:12px;">
+        <option value="province">ພະແນກສຶກສາທິການ ແລະ ກິລາແຂວງ (ພະແນກ ສກຂ)</option>
+        <option value="district">ຫ້ອງການສຶກສາທິການ ແລະ ກິລາເມືອງ (ຫ້ອງການ ສກມ)</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn primary" id="doPrintBtn">🖨️ ສັ່ງພິມ (A4)</button>
+      <button type="button" class="btn danger" id="closePrintBtn">✕ ປິດ</button>
+    </div>
+  </div>
+  <div class="a4-sheet" id="a4Preview"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -646,6 +825,7 @@
             <td>
               <div class="actions">
                 <button class="btn small" onclick="editDoc('${d.id}')">ເບິ່ງ/ແກ້</button>
+                <button class="btn small gold" onclick="openPrintDoc('${d.id}', 'tracking')">🖨️ ພິມ</button>
                 <button class="btn small" onclick="analyzeDoc('${d.id}')">AI</button>
                 <button class="btn small danger" onclick="removeDoc('${d.id}')">ລົບ</button>
               </div>
@@ -673,6 +853,112 @@
   }
 
   // --- 4. Upload, File Reading & Form Handling ---
+  const DEFAULT_LEADERS = ['ອິນທິ', 'ບຸນທະວີ', 'ຈັນທະວີ', 'ທອງພັນ'];
+  let isManagingLeaders = false;
+
+  function getLeadersList() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('docLeadersList') || 'null');
+      return Array.isArray(saved) ? saved : [...DEFAULT_LEADERS];
+    } catch {
+      return [...DEFAULT_LEADERS];
+    }
+  }
+
+  function saveLeadersList(list) {
+    localStorage.setItem('docLeadersList', JSON.stringify(list));
+    if (rtdb) {
+      rtdb.ref('incoming_leaders').set(list).catch(err => console.warn('Sync leaders error:', err));
+    }
+  }
+
+  const getCheckedLeaders = () => Array.from(document.querySelectorAll('input[name="docLeader"]:checked')).map(c => c.value);
+
+  function renderLeaderCheckboxes(selectedArr = null) {
+    const box = $('leaderCheckboxes');
+    if (!box) return;
+    const checked = selectedArr !== null ? selectedArr : getCheckedLeaders();
+    const list = getLeadersList();
+
+    if (!list.length) {
+      box.innerHTML = '<span class="smalltext muted">ຍັງບໍ່ມີລາຍຊື່ຄະນະນຳ (ກົດປຸ່ມ "⚙️ ຈັດການລາຍຊື່" ເພື່ອເພີ່ມ)</span>';
+      return;
+    }
+
+    box.innerHTML = list.map((name, idx) => `
+      <div style="display:inline-flex; align-items:center; gap:5px; ${isManagingLeaders ? 'background:#f5f8fc; border:1px solid var(--line); padding:4px 8px; border-radius:7px;' : ''}">
+        <label style="display:inline-flex; align-items:center; gap:6px; font-weight:400; cursor:pointer; color:var(--ink);">
+          <input type="checkbox" name="docLeader" value="${esc(name)}" ${checked.includes(name) ? 'checked' : ''} style="width:auto;">
+          <span>${esc(name)}</span>
+        </label>
+        ${isManagingLeaders ? `
+          <button type="button" onclick="editLeaderItem(${idx})" title="ແກ້ໄຂຊື່" style="border:0; background:transparent; cursor:pointer; padding:0 3px; font-size:12px;">✏️</button>
+          <button type="button" onclick="deleteLeaderItem(${idx})" title="ລຶບຊື່" style="border:0; background:transparent; cursor:pointer; padding:0 3px; font-size:12px; color:var(--red);">✕</button>
+        ` : ''}
+      </div>
+    `).join('');
+  }
+
+  const setCheckedLeaders = (arr = []) => renderLeaderCheckboxes(arr);
+
+  window.editLeaderItem = idx => {
+    const list = getLeadersList();
+    const oldName = list[idx];
+    if (!oldName) return;
+    const newName = prompt('ແກ້ໄຂຊື່ຄະນະນຳ:', oldName);
+    if (newName === null) return;
+    const trimmed = newName.trim();
+    if (!trimmed) return toast('ກະລຸນາປ້ອນຊື່ໃຫ້ຖືກຕ້ອງ');
+    if (trimmed !== oldName && list.includes(trimmed)) return toast('ມີຊື່ນີ້ຢູ່ໃນລາຍຊື່ແລ້ວ');
+
+    const checked = getCheckedLeaders().map(n => n === oldName ? trimmed : n);
+    list[idx] = trimmed;
+    saveLeadersList(list);
+    renderLeaderCheckboxes(checked);
+    toast('ແກ້ໄຂລາຍຊື່ສຳເລັດ');
+  };
+
+  window.deleteLeaderItem = idx => {
+    const list = getLeadersList();
+    const target = list[idx];
+    if (!target) return;
+    if (!confirm(`ຢືນຢັນລຶບຊື່ "${target}" ອອກຈາກລາຍຊື່?`)) return;
+    const checked = getCheckedLeaders().filter(n => n !== target);
+    list.splice(idx, 1);
+    saveLeadersList(list);
+    renderLeaderCheckboxes(checked);
+    toast('ລຶບລາຍຊື່ແລ້ວ');
+  };
+
+  if ($('toggleManageLeadersBtn')) {
+    $('toggleManageLeadersBtn').onclick = () => {
+      isManagingLeaders = !isManagingLeaders;
+      $('manageLeadersBar').style.display = isManagingLeaders ? 'flex' : 'none';
+      $('toggleManageLeadersBtn').textContent = isManagingLeaders ? '✅ ສຳເລັດການຈັດການ' : '⚙️ ຈັດການລາຍຊື່';
+      renderLeaderCheckboxes();
+    };
+  }
+
+  if ($('addLeaderBtn')) {
+    const addLeaderAction = () => {
+      const input = $('newLeaderName');
+      const val = (input.value || '').trim();
+      if (!val) return toast('ກະລຸນາພິມຊື່ກ່ອນກົດເພີ່ມ');
+      const list = getLeadersList();
+      if (list.includes(val)) return toast('ມີຊື່ນີ້ຢູ່ໃນລາຍຊື່ແລ້ວ');
+      const checked = [...getCheckedLeaders(), val];
+      list.push(val);
+      saveLeadersList(list);
+      input.value = '';
+      renderLeaderCheckboxes(checked);
+      toast(`ເພີ່ມ "${val}" ສຳເລັດ`);
+    };
+    $('addLeaderBtn').onclick = addLeaderAction;
+    $('newLeaderName').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addLeaderAction(); }
+    });
+  }
+
   function clearForm() {
     selectedFile = null;
     $('fileInput').value = '';
@@ -681,6 +967,9 @@
     ['docNo', 'docDate', 'docSender', 'docSubject', 'docSummary', 'docDeadline', 'docComment'].forEach(id => $(id).value = '');
     $('docType').selectedIndex = 0;
     $('docStatus').value = 'wait';
+    if ($('docPriority')) $('docPriority').value = 'ທຳມະດາ';
+    if ($('docPurpose')) $('docPurpose').value = 'ຂໍຄຳເຫັນຊີ້ນຳ';
+    setCheckedLeaders([]);
     $('saveBtn').dataset.edit = '';
   }
   $('clearBtn').onclick = clearForm;
@@ -930,6 +1219,9 @@
       summary: $('docSummary').value.trim(),
       deadline: $('docDeadline').value,
       status: $('docStatus').value,
+      priority: $('docPriority')?.value || 'ທຳມະດາ',
+      purpose: $('docPurpose')?.value || 'ຂໍຄຳເຫັນຊີ້ນຳ',
+      leaders: getCheckedLeaders(),
       comment: $('docComment').value.trim(),
       text: $('extractedText').value,
       fileName: selectedFile?.name || old.fileName || '',
@@ -941,9 +1233,13 @@
 
     try {
       await dbPut(record);
-      await refresh();
+      if (rtdb) {
+        await syncDocToFirebase(record);
+      } else {
+        await refresh();
+      }
       clearForm();
-      toast('ບັນທຶກເອກະສານສຳເລັດ');
+      toast(rtdb ? 'ບັນທຶກ & ຊິ້ງຂຶ້ນ Realtime ສຳເລັດ' : 'ບັນທຶກເອກະສານສຳເລັດ');
       showPage('documents');
     } catch (e) {
       toast('ບັນທຶກບໍ່ສຳເລັດ: ' + e.message);
@@ -966,13 +1262,224 @@
     $('docSummary').value = d.summary || '';
     $('docDeadline').value = d.deadline || '';
     $('docStatus').value = d.status || 'wait';
+    if ($('docPriority')) $('docPriority').value = d.priority || 'ທຳມະດາ';
+    if ($('docPurpose')) $('docPurpose').value = d.purpose || 'ຂໍຄຳເຫັນຊີ້ນຳ';
+    setCheckedLeaders(d.leaders || []);
     $('docComment').value = d.comment || '';
   };
+
+  // --- ລະບົບສ້າງ ແລະ ພິມໃບຕິດຕາມເອກະສານ / ໃບກິດສຳພັນ (A4 ຂັ້ນກາງ) ---
+  const getTodaySlashDate = () => {
+    const d = new Date();
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  };
+
+  const getPrintPrefs = () => JSON.parse(localStorage.getItem('docPrintPrefs') || '{}');
+  const savePrintPrefs = orgLevel => {
+    localStorage.setItem('docPrintPrefs', JSON.stringify({ orgLevel }));
+  };
+
+  let printState = {
+    mode: 'tracking',
+    orgLevel: 'province',
+    docNo: '',
+    docDate: '',
+    priorities: ['ທຳມະດາ'],
+    purposes: ['ຂໍຄຳເຫັນຊີ້ນຳ'],
+    leaders: [],
+    comment: '',
+    signDateLine: ''
+  };
+
+  const fmtSlashDate = s => {
+    if (!s) return '';
+    const p = s.split('-');
+    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s;
+  };
+
+  function buildDefaultSignDateLine(orgLevel) {
+    const prefix = orgLevel === 'district' ? 'ຫ້ອງການ ສກມ' : 'ພະແນກ ສກຂ';
+    return `${prefix}, ວັນທີ ${getTodaySlashDate()}`;
+  }
+
+  function renderSlipHalf(halfIndex) {
+    const chk = (list, val) => `<span class="chk-box">${list.includes(val) ? '✓' : ''}</span>`;
+    const priorityList = ['ທຳມະດາ', 'ດ່ວນ', 'ດ່ວນທີ່ສຸດ', 'ລັບ', 'ລັບທີ່ສຸດ'];
+    const purposeList = ['ຂໍລາຍເຊັນ', 'ຂໍຄຳເຫັນຊີ້ນຳ', 'ລາຍງານ', 'ຂໍອະນຸມັດ', 'ຈັດຕັ້ງປະຕິບັດ', 'ເພື່ອຊາບ'];
+    const leaderList = Array.from(new Set([...getLeadersList(), ...(printState.leaders || [])]));
+    const isDistrict = printState.orgLevel === 'district';
+
+    const slipHeaderTitle = isDistrict
+      ? 'ໃບຕິດຕາມເອກະສານຫ້ອງການສຶກສາທິການ ແລະ ກິລາເມືອງ'
+      : 'ໃບຕິດຕາມເອກະສານພະແນກສຶກສາທິການ ແລະ ກິລາແຂວງ';
+    const recipientText = isDistrict
+      ? 'ຮຽນ/ເຖິງ:...............ທ່ານ ຫົວໜ້າຫ້ອງການ/ຮອງຫົວໜ້າຫ້ອງການ ສຶກສາທິການ ແລະ ກິລາເມືອງ....................'
+      : 'ຮຽນ/ເຖິງ:...............ທ່ານ ຫົວໜ້າພະແນກ/ຮອງຫົວໜ້າພະແນກ ສຶກສາທິການ ແລະ ກິລາແຂວງ....................';
+    const leftColTitle = isDistrict
+      ? 'ຄຳເຫັນ<br>ຂອງຫົວໜ້າ/ຮອງໜ່ວຍງານບໍລິຫານ-ການເງິນ'
+      : 'ຄຳເຫັນ<br>ຂອງຫົວໜ້າ/ຮອງຂະແໜງບໍລິຫານ-ການເງິນ';
+    const rightColTitle = isDistrict
+      ? 'ຄຳເຫັນ<br>ຂອງທ່ານ ຫົວໜ້າ/ຮອງຫົວໜ້າຫ້ອງການ'
+      : 'ຄຳເຫັນ<br>ຂອງທ່ານ ຫົວໜ້າ/ຮອງຫົວໜ້າພະແນກ';
+
+    const leftCellHtml = `
+      <div class="slip-left-cell">
+        <div class="slip-comment-body" contenteditable="true" data-half="${halfIndex}" oninput="syncPrintComment(this)">${esc(printState.comment)}</div>
+        <div class="slip-sign-box">
+          <div class="slip-sign-date" contenteditable="true" data-half="${halfIndex}" oninput="syncPrintSignDate(this)">${esc(printState.signDateLine)}</div>
+        </div>
+      </div>`;
+
+    if (printState.mode === 'liaison') {
+      return `
+        <div class="slip-half">
+          <div class="slip-title">ໃບກິດສຳພັນ</div>
+          <div class="slip-line"><span>${recipientText}</span></div>
+          <table class="slip-table">
+            <thead>
+              <tr>
+                <th style="width:45%">${leftColTitle}</th>
+                <th style="width:55%">${rightColTitle}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>${leftCellHtml}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    return `
+      <div class="slip-half">
+        <div class="slip-title">${slipHeaderTitle}</div>
+        <div class="slip-line"><span>${recipientText}</span></div>
+        <div class="slip-line">
+          <span>ເອກະສານເຂົ້າເລກທີ:</span>
+          <span class="dot-fill">${esc(printState.docNo)}</span>
+          <span>ລົງວັນທີ:</span>
+          <span class="dot-fill">${esc(fmtSlashDate(printState.docDate))}</span>
+        </div>
+        <div class="slip-checks">
+          <span>ລະດັບ:</span>
+          ${priorityList.map(p => `<span class="chk-item" onclick="togglePrintCheck('priorities','${p}')">${chk(printState.priorities, p)}<span>${p}</span></span>`).join('')}
+        </div>
+        <div class="slip-checks">
+          <span>ຈຸດປະສົງ:</span>
+          ${purposeList.map(u => `<span class="chk-item" onclick="togglePrintCheck('purposes','${u}')">${chk(printState.purposes, u)}<span>${u}</span></span>`).join('')}
+        </div>
+        <table class="slip-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:45%">${leftColTitle}</th>
+              <th style="width:55%">${rightColTitle}</th>
+            </tr>
+            <tr>
+              <th style="padding:4px 6px">
+                <div class="slip-leader-row">
+                  ${leaderList.map(l => `<span class="chk-item" onclick="togglePrintCheck('leaders','${l}')">${chk(printState.leaders, l)}<span>${l}</span></span>`).join('')}
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>${leftCellHtml}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderPrintSheet() {
+    $('tabTracking').className = 'btn small ' + (printState.mode === 'tracking' ? 'primary' : '');
+    $('tabLiaison').className = 'btn small ' + (printState.mode === 'liaison' ? 'primary' : '');
+    $('a4Preview').innerHTML = renderSlipHalf(0) + '<div class="cut-line"></div>' + renderSlipHalf(1);
+  }
+
+  window.togglePrintCheck = (group, value) => {
+    const arr = printState[group];
+    const idx = arr.indexOf(value);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(value);
+    renderPrintSheet();
+  };
+
+  window.syncPrintComment = el => {
+    printState.comment = el.innerText;
+    const otherHalf = el.dataset.half === '0' ? '1' : '0';
+    const otherEl = document.querySelector(`.slip-comment-body[data-half="${otherHalf}"]`);
+    if (otherEl) otherEl.innerText = printState.comment;
+  };
+
+  window.syncPrintSignDate = el => {
+    printState.signDateLine = el.innerText;
+    const otherHalf = el.dataset.half === '0' ? '1' : '0';
+    const otherEl = document.querySelector(`.slip-sign-date[data-half="${otherHalf}"]`);
+    if (otherEl) otherEl.innerText = printState.signDateLine;
+  };
+
+  function openPrintPreview(data, mode = 'tracking') {
+    const prefs = getPrintPrefs();
+    const orgLevel = prefs.orgLevel || 'province';
+    $('printOrgLevel').value = orgLevel;
+
+    printState = {
+      mode,
+      orgLevel,
+      docNo: data.docNo || '',
+      docDate: data.docDate || '',
+      priorities: data.priority ? [data.priority] : ['ທຳມະດາ'],
+      purposes: data.purpose ? [data.purpose] : ['ຂໍຄຳເຫັນຊີ້ນຳ'],
+      leaders: Array.isArray(data.leaders) ? [...data.leaders] : [],
+      comment: data.comment || '',
+      signDateLine: buildDefaultSignDateLine(orgLevel)
+    };
+    renderPrintSheet();
+    $('printModal').classList.add('open');
+  }
+
+  window.openPrintDoc = (id, mode = 'tracking') => {
+    const d = docs.find(x => x.id === id);
+    if (!d) return;
+    openPrintPreview(d, mode);
+  };
+
+  const getCurrentFormPrintData = () => ({
+    docNo: $('docNo').value.trim(),
+    docDate: $('docDate').value,
+    priority: $('docPriority')?.value || 'ທຳມະດາ',
+    purpose: $('docPurpose')?.value || 'ຂໍຄຳເຫັນຊີ້ນຳ',
+    leaders: getCheckedLeaders(),
+    comment: $('docComment').value.trim()
+  });
+
+  $('printOrgLevel').onchange = () => {
+    const orgLevel = $('printOrgLevel').value;
+    printState.orgLevel = orgLevel;
+    printState.signDateLine = buildDefaultSignDateLine(orgLevel);
+    savePrintPrefs(orgLevel);
+    renderPrintSheet();
+  };
+
+  $('printTrackingBtn').onclick = () => openPrintPreview(getCurrentFormPrintData(), 'tracking');
+  $('printLiaisonBtn').onclick = () => openPrintPreview(getCurrentFormPrintData(), 'liaison');
+  $('tabTracking').onclick = () => { printState.mode = 'tracking'; renderPrintSheet(); };
+  $('tabLiaison').onclick = () => { printState.mode = 'liaison'; renderPrintSheet(); };
+  $('closePrintBtn').onclick = () => $('printModal').classList.remove('open');
+  $('doPrintBtn').onclick = () => window.print();
 
   window.removeDoc = async id => {
     if (!confirm('ຢືນຢັນລົບເອກະສານນີ້?')) return;
     await dbDelete(id);
-    await refresh();
+    if (rtdb) {
+      await rtdb.ref('incoming_documents/' + id).remove();
+    } else {
+      await refresh();
+    }
     toast('ລົບເອກະສານແລ້ວ');
   };
 
@@ -1403,6 +1910,7 @@
           d.fileBlob = null;
         }
         await dbPut(d);
+        if (rtdb) await syncDocToFirebase(d);
       }
       await refresh();
       toast('ກູ້ຄືນຂໍ້ມູນສຳເລັດ');
@@ -1412,20 +1920,213 @@
   };
 
   $('deleteAll').onclick = async () => {
-    if (!confirm('ຄຳເຕືອນ: ຈະລົບເອກະສານທັງໝົດອອກຈາກ Browser. ທ່ານແນ່ໃຈບໍ?')) return;
+    if (!confirm('ຄຳເຕືອນ: ຈະລົບເອກະສານທັງໝົດອອກຈາກລະບົບ. ທ່ານແນ່ໃຈບໍ?')) return;
     await dbClear();
+    if (rtdb) await rtdb.ref('incoming_documents').remove();
     await refresh();
     toast('ລົບຂໍ້ມູນແລ້ວ');
   };
 
-  // --- 7. Initialize App ---
+  // --- 7. Firebase Realtime Database Sync ---
+  let rtdb = null;
+
+  function updateSyncUI(state, msg) {
+    const badge = $('syncBadge');
+    const statusText = $('firebaseStatusText');
+    if (badge) {
+      if (state === 'online') {
+        badge.textContent = '🟢 Realtime Online';
+        badge.style.background = '#16865d';
+        badge.style.borderColor = '#4ad295';
+      } else if (state === 'connecting') {
+        badge.textContent = '🟡 ກຳລັງເຊື່ອມຕໍ່...';
+        badge.style.background = '#926b1a';
+        badge.style.borderColor = '#f7d379';
+      } else if (state === 'error') {
+        badge.textContent = '🔴 ເຊື່ອມຕໍ່ Realtime ຜິດພາດ';
+        badge.style.background = '#c44747';
+        badge.style.borderColor = '#ff9e9e';
+      } else {
+        badge.textContent = '⚪ ໂໝດໃນເຄື່ອງ (Local)';
+        badge.style.background = '#ffffff20';
+        badge.style.borderColor = '#ffffff40';
+      }
+    }
+    if (statusText && msg !== undefined) {
+      statusText.textContent = msg;
+      statusText.style.color = state === 'online' ? 'var(--green)' : state === 'error' ? 'var(--red)' : 'var(--blue)';
+    }
+  }
+
+  function parseFirebaseConfig(raw) {
+    const text = (raw || '').trim();
+    if (!text) return null;
+    try {
+      const parsed = JSON.parse(text);
+      return parsed && parsed.databaseURL ? parsed : null;
+    } catch {
+      const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+      const cfg = {};
+      keys.forEach(k => {
+        const m = text.match(new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`));
+        if (m) cfg[k] = m[1].trim();
+      });
+      return cfg.databaseURL ? cfg : null;
+    }
+  }
+
+  async function syncDocToFirebase(record) {
+    if (!rtdb || !record?.id) return;
+    const { fileBlob, ...cloudData } = record;
+    await rtdb.ref('incoming_documents/' + record.id).set(cloudData);
+  }
+
+  function connectFirebaseRealtime(cfg) {
+    if (!cfg || !cfg.databaseURL) {
+      updateSyncUI('error', '❌ ບໍ່ພົບ databaseURL ໃນ Config (ກະລຸນາສ້າງ Realtime Database ໃນ Firebase Console ກ່ອນຄັດລອກ Config)');
+      return false;
+    }
+    try {
+      updateSyncUI('connecting', '⏳ ກຳລັງເຊື່ອມຕໍ່ Firebase Realtime Database...');
+      if (rtdb) {
+        rtdb.ref('incoming_documents').off();
+        rtdb.ref('incoming_leaders').off();
+        rtdb.ref('.info/connected').off();
+      }
+      if (!firebase.apps.length) {
+        firebase.initializeApp(cfg);
+      } else {
+        const currentOpts = firebase.app().options || {};
+        if (currentOpts.databaseURL !== cfg.databaseURL || currentOpts.apiKey !== cfg.apiKey) {
+          firebase.app().delete().then(() => {
+            firebase.initializeApp(cfg);
+            attachRealtimeListeners();
+          });
+          return true;
+        }
+      }
+      attachRealtimeListeners();
+      return true;
+    } catch (e) {
+      console.error(e);
+      updateSyncUI('error', '❌ ເຊື່ອມຕໍ່ບໍ່ສຳເລັດ: ' + e.message);
+      return false;
+    }
+  }
+
+  function attachRealtimeListeners() {
+    rtdb = firebase.database();
+
+    rtdb.ref('.info/connected').on('value', snap => {
+      if (snap.val() === true) {
+        updateSyncUI('online', '✅ ເຊື່ອມຕໍ່ Firebase Realtime Database ສຳເລັດ (ຂໍ້ມູນຈະອັບເດດທຸກເຄື່ອງອັດຕະໂນມັດ)');
+      } else {
+        updateSyncUI('connecting', '⚠️ ຂາດການເຊື່ອມຕໍ່ອິນເຕີເນັດ ກຳລັງພະຍາຍາມເຊື່ອມຕໍ່ໃໝ່...');
+      }
+    });
+
+    // ຟັງການປ່ຽນແປງລາຍການເອກະສານແບບ Realtime
+    rtdb.ref('incoming_documents').on('value', async snapshot => {
+      const val = snapshot.val();
+      const localMap = new Map(docs.map(d => [d.id, d]));
+
+      if (!val) {
+        docs = [];
+        await dbClear();
+        render();
+        return;
+      }
+
+      const cloudList = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      for (const item of cloudList) {
+        const localOld = localMap.get(item.id);
+        if (localOld?.fileBlob) item.fileBlob = localOld.fileBlob;
+        await dbPut(item);
+      }
+      const cloudIds = new Set(cloudList.map(x => x.id));
+      for (const oldId of localMap.keys()) {
+        if (!cloudIds.has(oldId)) await dbDelete(oldId);
+      }
+
+      docs = cloudList;
+      render();
+    }, err => {
+      updateSyncUI('error', '❌ ບໍ່ມີສິດເຂົ້າເຖິງຖານຂໍ້ມູນ (ກວດສອບ Realtime Database Rules): ' + err.message);
+    });
+
+    // ຟັງການປ່ຽນແປງລາຍຊື່ຄະນະນຳແບບ Realtime
+    rtdb.ref('incoming_leaders').on('value', snapshot => {
+      const val = snapshot.val();
+      if (Array.isArray(val)) {
+        localStorage.setItem('docLeadersList', JSON.stringify(val));
+        renderLeaderCheckboxes();
+      }
+    });
+  }
+
+  if ($('saveFirebaseBtn')) {
+    $('saveFirebaseBtn').onclick = () => {
+      const raw = $('firebaseConfigInput').value;
+      const cfg = parseFirebaseConfig(raw);
+      if (!cfg) {
+        updateSyncUI('error', '❌ ຮູບແບບ Config ບໍ່ຖືກຕ້ອງ ຫຼື ບໍ່ມີ databaseURL');
+        return toast('Config ບໍ່ຖືກຕ້ອງ');
+      }
+      localStorage.setItem('docFirebaseConfig', JSON.stringify(cfg));
+      $('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
+      if (connectFirebaseRealtime(cfg)) {
+        toast('ບັນທຶກ ແລະ ເຊື່ອມຕໍ່ Realtime ແລ້ວ');
+      }
+    };
+  }
+
+  if ($('pushLocalToCloudBtn')) {
+    $('pushLocalToCloudBtn').onclick = async () => {
+      if (!rtdb) return toast('ກະລຸນາເຊື່ອມຕໍ່ Firebase Realtime ກ່ອນ');
+      const localDocs = await dbAll();
+      if (!localDocs.length) return toast('ບໍ່ມີຂໍ້ມູນໃນເຄື່ອງໃຫ້ອັບໂຫຼດ');
+      for (const item of localDocs) {
+        await syncDocToFirebase(item);
+      }
+      await rtdb.ref('incoming_leaders').set(getLeadersList());
+      toast(`☁️ ອັບໂຫຼດ ${localDocs.length} ເອກະສານຂຶ້ນ Realtime ສຳເລັດ`);
+    };
+  }
+
+  if ($('disconnectFirebaseBtn')) {
+    $('disconnectFirebaseBtn').onclick = () => {
+      if (!confirm('ຕ້ອງການຕັດການເຊື່ອມຕໍ່ Firebase Realtime ໃນເຄື່ອງນີ້ບໍ?')) return;
+      if (rtdb) {
+        rtdb.ref('incoming_documents').off();
+        rtdb.ref('incoming_leaders').off();
+        rtdb.ref('.info/connected').off();
+        rtdb = null;
+      }
+      localStorage.removeItem('docFirebaseConfig');
+      $('firebaseConfigInput').value = '';
+      updateSyncUI('offline', '⚪ ຕັດການເຊື່ອມຕໍ່ແລ້ວ (ກັບມາໃຊ້ໂໝດໃນເຄື່ອງ Local)');
+      toast('ຕັດການເຊື່ອມຕໍ່ Realtime ແລ້ວ');
+    };
+  }
+
+  // --- 8. Initialize App ---
   (async () => {
     try {
       db = await openDB();
       await refresh();
       loadSettings();
+      renderLeaderCheckboxes();
       $('today').textContent = new Date().toLocaleDateString('lo-LA', { year: 'numeric', month: 'long', day: 'numeric' });
       $('docDate').value = new Date().toISOString().slice(0, 10);
+
+      const savedFb = localStorage.getItem('docFirebaseConfig');
+      if (savedFb) {
+        const cfg = parseFirebaseConfig(savedFb);
+        if (cfg) {
+          if ($('firebaseConfigInput')) $('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
+          connectFirebaseRealtime(cfg);
+        }
+      }
     } catch (e) {
       toast('ເປີດຖານຂໍ້ມູນບໍ່ສຳເລັດ: ' + e.message);
     }
