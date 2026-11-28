@@ -4417,8 +4417,12 @@
       localStorage.removeItem('docSupabaseCfg');
       sbClient = null;
       if ($('supabaseStatusText')) $('supabaseStatusText').textContent = '⚪ ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ';
-      refresh();
-      toast('ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ');
+      const savedFb = localStorage.getItem('docFirebaseConfig');
+      const activeCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
+      localStorage.removeItem('docFirebaseDisabled');
+      if (activeCfg) connectFirebaseRealtime(activeCfg);
+      else refresh();
+      toast('ປິດການເຊື່ອມຕໍ່ Supabase ແລະ ກັບມາໃຊ້ Firebase Realtime ແລ້ວ');
     };
   }
 
