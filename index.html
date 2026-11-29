@@ -594,7 +594,7 @@
   </div>
   <div class="header-right" style="display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:nowrap; white-space:nowrap;">
     <span id="today" style="font-size:12px; color:#d7e7f8;"></span>
-    <span id="syncBadge" style="display:none;">⚪ ໂໝດໃນເຄື່ອງ (Local)</span>
+    <span id="syncBadge" style="display:inline-flex; align-items:center; padding:3px 10px; border-radius:20px; background:#ffffff20; border:1px solid #ffffff40; font-size:11.5px;">⚪ ໂໝດໃນເຄື່ອງ (Local)</span>
     <span class="user-pill" id="currentUserBadge">👤 ຜູ້ໃຊ້ງານ</span>
     <button type="button" class="logout-btn" id="logoutBtn" style="padding:4px 11px; font-size:11.5px;">ອອກຈາກລະບົບ</button>
   </div>
@@ -4413,52 +4413,19 @@
 
     sbTotalDocs = count || 0;
     docs = (data || []).map(mapDbRowToDoc);
-
-    const sbUrlKey = 'docAutoMigratedSb_' + (sbClient.supabaseUrl || 'default');
-    if (sbTotalDocs === 0 && !qText && !st && loadSupabaseData._checkedKey !== sbUrlKey) {
-      loadSupabaseData._checkedKey = sbUrlKey;
-      if (localStorage.getItem(sbUrlKey) !== 'done') {
-        try {
-          const { count: allCount, error: allErr } = await sbClient
-            .from('incoming_documents')
-            .select('id', { count: 'exact', head: true });
-
-          if (!allErr && (allCount || 0) === 0) {
-            let sourceDocs = await dbAll();
-            const savedFb = localStorage.getItem('docFirebaseConfig');
-            const fbCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
-            if (fbCfg?.databaseURL) {
-              const res = await fetch(fbCfg.databaseURL.replace(/\/$/, '') + '/incoming_documents.json');
-              if (res.ok) {
-                const fbData = await res.json();
-                if (fbData && typeof fbData === 'object') {
-                  const map = new Map(sourceDocs.map(d => [d.id, d]));
-                  Object.values(fbData).forEach(d => { if (d?.id) map.set(d.id, d); });
-                  sourceDocs = Array.from(map.values());
-                }
-              }
-            }
-
-            if (sourceDocs.length > 0) {
-              toast(`⏳ ກຳລັງໂອນເອກະສານເດີມ (${sourceDocs.length} ສະບັບ) ຂຶ້ນ Supabase ອັດຕະໂນມັດ...`);
-              for (const item of sourceDocs) {
-                await syncDocToSupabase(item);
-              }
-              localStorage.setItem(sbUrlKey, 'done');
-              toast(`✅ ໂອນເອກະສານ ${sourceDocs.length} ສະບັບຂຶ້ນ Supabase ອັດຕະໂນມັດສຳເລັດ`);
-              return await loadSupabaseData(1);
-            }
-          }
-          if (!allErr) localStorage.setItem(sbUrlKey, 'done');
-        } catch (autoErr) {
-          console.warn('Auto migrate warning:', autoErr);
-          toast('⚠️ ໂອນຂໍ້ມູນອັດຕະໂນມັດບໍ່ສຳເລັດ: ' + autoErr.message);
-        }
-      }
-    }
-
     render();
     await refreshSupabaseStats();
+
+    if (sbTotalDocs === 0 && !qText && !st && $('recent')) {
+      $('recent').innerHTML = `<div class="warn-box" style="margin-top:0;">
+        <b>⚡ ຕອນນີ້ເຊື່ອມຕໍ່ Supabase ຢູ່ ແຕ່ຍັງບໍ່ມີເອກະສານໃນ Supabase (0 ສະບັບ)</b><br>
+        <span class="smalltext">ເອກະສານເດີມຂອງທ່ານຢູ່ໃນ Firebase — ເລືອກດຳເນີນການດ້ານລຸ່ມ:</span>
+        <div class="actions" style="margin-top:10px;">
+          <button type="button" class="btn small gold" onclick="quickMigrateFromFirebase()">🚀 ໂອນຂໍ້ມູນຈາກ Firebase ຂຶ້ນ Supabase</button>
+          <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ຄືເກົ່າ</button>
+        </div>
+      </div>`;
+    }
   }
 
   async function connectSupabase(url, key) {
