@@ -594,7 +594,7 @@
   </div>
   <div class="header-right" style="display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:nowrap; white-space:nowrap;">
     <span id="today" style="font-size:12px; color:#d7e7f8;"></span>
-    <span id="syncBadge" style="display:inline-flex; align-items:center; padding:3px 10px; border-radius:20px; background:#ffffff20; border:1px solid #ffffff40; font-size:11.5px;">⚪ ໂໝດໃນເຄື່ອງ (Local)</span>
+    <span id="syncBadge" style="display:none;">⚪ ໂໝດໃນເຄື່ອງ (Local)</span>
     <span class="user-pill" id="currentUserBadge">👤 ຜູ້ໃຊ້ງານ</span>
     <button type="button" class="logout-btn" id="logoutBtn" style="padding:4px 11px; font-size:11.5px;">ອອກຈາກລະບົບ</button>
   </div>
@@ -3986,8 +3986,8 @@
 
   // --- 11. Supabase Multi-Province/District Engine & Server-Side Pagination ---
   const DEFAULT_SUPABASE_CFG = {
-    url: 'ໃສ່_SUPABASE_URL_ຂອງທ່ານບ່ອນນີ້',
-    key: 'ໃສ່_SUPABASE_ANON_KEY_ຂອງທ່ານບ່ອນນີ້'
+    url: 'https://jqsqscasbjizytxrnhii.supabase.co',
+    key: 'sb_publishable_JW18mrxglIgUayp1ft6kOw_fPD55H4F'
   };
   const PAGE_SIZE = 30;
   let currentPage = 1;
@@ -4328,55 +4328,6 @@
     $('stat-month').textContent = thisMonth.toLocaleString();
   }
 
-  window.quickSwitchToFirebase = () => {
-    localStorage.removeItem('docSupabaseCfg');
-    sbClient = null;
-    if ($('supabaseStatusText')) $('supabaseStatusText').textContent = '⚪ ປິດການເຊື່ອມຕໍ່ Supabase ແລ້ວ';
-    localStorage.removeItem('docFirebaseDisabled');
-    const savedFb = localStorage.getItem('docFirebaseConfig');
-    const activeCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
-    if (activeCfg) connectFirebaseRealtime(activeCfg);
-    else refresh();
-    toast('🟢 ສະຫຼັບກັບມາໃຊ້ Firebase Realtime ແລ້ວ');
-  };
-
-  window.quickMigrateFromFirebase = async () => {
-    if (!sbClient) return toast('ຍັງບໍ່ໄດ້ເຊື່ອມຕໍ່ Supabase');
-    const box = $('recent');
-    try {
-      toast('⏳ ກຳລັງດຶງເອກະສານຈາກ Firebase ໂອນຂຶ້ນ Supabase...');
-      let sourceDocs = await dbAll();
-      const savedFb = localStorage.getItem('docFirebaseConfig');
-      const fbCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
-      if (fbCfg?.databaseURL) {
-        const res = await fetch(fbCfg.databaseURL.replace(/\/$/, '') + '/incoming_documents.json');
-        if (res.ok) {
-          const fbData = await res.json();
-          if (fbData && typeof fbData === 'object') {
-            const map = new Map(sourceDocs.map(d => [d.id, d]));
-            Object.values(fbData).forEach(d => { if (d?.id) map.set(d.id, d); });
-            sourceDocs = Array.from(map.values());
-          }
-        }
-      }
-      if (!sourceDocs.length) return toast('⚠️ ບໍ່ພົບເອກະສານໃນ Firebase ຫຼື ໃນເຄື່ອງ');
-      for (const item of sourceDocs) {
-        await syncDocToSupabase(item);
-      }
-      await loadSupabaseData(1);
-      toast(`✅ ໂອນ ${sourceDocs.length} ສະບັບຂຶ້ນ Supabase ສຳເລັດ!`);
-    } catch (e) {
-      const msg = '❌ ໂອນຂຶ້ນ Supabase ບໍ່ສຳເລັດ: ' + e.message;
-      toast(msg);
-      if (box) {
-        box.innerHTML = `<div class="warn-box" style="margin-top:0; color:var(--red);">${esc(msg)}
-          <div class="actions" style="margin-top:10px;">
-            <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ແທນ</button>
-          </div></div>`;
-      }
-    }
-  };
-
   async function loadSupabaseData(page = 1) {
     if (!sbClient) return;
     currentPage = Math.max(1, page);
@@ -4400,32 +4351,58 @@
 
     const { data, count, error } = await query;
     if (error) {
-      const msg = '❌ ດຶງຂໍ້ມູນ Supabase ຜິດພາດ: ' + error.message;
-      toast(msg);
-      if ($('recent')) {
-        $('recent').innerHTML = `<div class="warn-box" style="margin-top:0; color:var(--red);">${esc(msg)}
-          <div class="actions" style="margin-top:10px;">
-            <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ແທນ</button>
-          </div></div>`;
-      }
+      toast('❌ ດຶງຂໍ້ມູນ Supabase ຜິດພາດ: ' + error.message);
       return;
     }
 
     sbTotalDocs = count || 0;
     docs = (data || []).map(mapDbRowToDoc);
+
+    const sbUrlKey = 'docAutoMigratedSb_' + (sbClient.supabaseUrl || 'default');
+    if (sbTotalDocs === 0 && !qText && !st && loadSupabaseData._checkedKey !== sbUrlKey) {
+      loadSupabaseData._checkedKey = sbUrlKey;
+      if (localStorage.getItem(sbUrlKey) !== 'done') {
+        try {
+          const { count: allCount, error: allErr } = await sbClient
+            .from('incoming_documents')
+            .select('id', { count: 'exact', head: true });
+
+          if (!allErr && (allCount || 0) === 0) {
+            let sourceDocs = await dbAll();
+            const savedFb = localStorage.getItem('docFirebaseConfig');
+            const fbCfg = parseFirebaseConfig(savedFb) || DEFAULT_FIREBASE_CONFIG;
+            if (fbCfg?.databaseURL) {
+              const res = await fetch(fbCfg.databaseURL.replace(/\/$/, '') + '/incoming_documents.json');
+              if (res.ok) {
+                const fbData = await res.json();
+                if (fbData && typeof fbData === 'object') {
+                  const map = new Map(sourceDocs.map(d => [d.id, d]));
+                  Object.values(fbData).forEach(d => { if (d?.id) map.set(d.id, d); });
+                  sourceDocs = Array.from(map.values());
+                }
+              }
+            }
+
+            if (sourceDocs.length > 0) {
+              toast(`⏳ ກຳລັງໂອນເອກະສານເດີມ (${sourceDocs.length} ສະບັບ) ຂຶ້ນ Supabase ອັດຕະໂນມັດ...`);
+              for (const item of sourceDocs) {
+                await syncDocToSupabase(item);
+              }
+              localStorage.setItem(sbUrlKey, 'done');
+              toast(`✅ ໂອນເອກະສານ ${sourceDocs.length} ສະບັບຂຶ້ນ Supabase ອັດຕະໂນມັດສຳເລັດ`);
+              return await loadSupabaseData(1);
+            }
+          }
+          if (!allErr) localStorage.setItem(sbUrlKey, 'done');
+        } catch (autoErr) {
+          console.warn('Auto migrate warning:', autoErr);
+          toast('⚠️ ໂອນຂໍ້ມູນອັດຕະໂນມັດບໍ່ສຳເລັດ: ' + autoErr.message);
+        }
+      }
+    }
+
     render();
     await refreshSupabaseStats();
-
-    if (sbTotalDocs === 0 && !qText && !st && $('recent')) {
-      $('recent').innerHTML = `<div class="warn-box" style="margin-top:0;">
-        <b>⚡ ຕອນນີ້ເຊື່ອມຕໍ່ Supabase ຢູ່ ແຕ່ຍັງບໍ່ມີເອກະສານໃນ Supabase (0 ສະບັບ)</b><br>
-        <span class="smalltext">ເອກະສານເດີມຂອງທ່ານຢູ່ໃນ Firebase — ເລືອກດຳເນີນການດ້ານລຸ່ມ:</span>
-        <div class="actions" style="margin-top:10px;">
-          <button type="button" class="btn small gold" onclick="quickMigrateFromFirebase()">🚀 ໂອນຂໍ້ມູນຈາກ Firebase ຂຶ້ນ Supabase</button>
-          <button type="button" class="btn small primary" onclick="quickSwitchToFirebase()">🟢 ປິດ Supabase ແລ້ວໃຊ້ Firebase ຄືເກົ່າ</button>
-        </div>
-      </div>`;
-    }
   }
 
   async function connectSupabase(url, key) {
@@ -4487,13 +4464,14 @@
         sbClient.removeChannel(sbRealtimeChannel);
         sbRealtimeChannel = null;
       }
+      const channelName = 'realtime-incoming-docs-' + Math.random().toString(36).slice(2, 8);
       sbRealtimeChannel = sbClient
-        .channel('realtime-incoming-docs')
+        .channel(channelName)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'incoming_documents' }, () => {
           clearTimeout(sbRealtimeTimer);
           sbRealtimeTimer = setTimeout(() => {
             loadSupabaseData(currentPage);
-          }, 250);
+          }, 200);
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'system_users' }, async () => {
           const { data: uData } = await sbClient.from('system_users').select('*');
@@ -4506,11 +4484,28 @@
             renderUsersTable();
           }
         })
-        .subscribe(status => {
-          if (status === 'SUBSCRIBED' && $('syncBadge')) {
-            $('syncBadge').textContent = '⚡ Supabase Realtime';
+        .subscribe((status, err) => {
+          if (status === 'SUBSCRIBED') {
+            if ($('syncBadge')) $('syncBadge').textContent = '⚡ Supabase Realtime';
+            if ($('supabaseStatusText')) {
+              $('supabaseStatusText').textContent = `✅ ເຊື່ອມຕໍ່ Supabase Realtime ສຳເລັດ (ພ້ອມຊິ້ງທັນທີ) · ໜ່ວຍງານ: ${getActiveOfficeObj().office_name}`;
+              $('supabaseStatusText').style.color = 'var(--green)';
+            }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('Supabase Realtime status:', status, err);
+            if ($('supabaseStatusText')) {
+              $('supabaseStatusText').textContent = `⚠️ ສັນຍານ Realtime ຂັດຂ້ອງ (${status}) ກຳລັງເຊື່ອມຕໍ່ໃໝ່...`;
+              $('supabaseStatusText').style.color = 'var(--red)';
+            }
           }
         });
+
+      if (!window._sbVisibilityBound) {
+        window._sbVisibilityBound = true;
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && sbClient) loadSupabaseData(currentPage);
+        });
+      }
 
       updateSyncUI('online', '⚡ Supabase Realtime Connected (18 ແຂວງ / Server-Side Pagination)');
       if ($('syncBadge')) $('syncBadge').textContent = '⚡ Supabase Realtime';
