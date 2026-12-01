@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <title>AI Document Assistant | ລະບົບຈັດການເອກະສານຂາເຂົ້າ</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
@@ -664,6 +665,15 @@
       <div class="grid2">
         <div class="panel" style="display:flex; flex-direction:column;">
           <h3>ໄຟລ໌ເອກະສານ</h3>
+          <div id="confidentialModeBox" style="background:#f8fbff; border:1.5px solid #cbd8e6; border-radius:10px; padding:10px 12px; margin-bottom:12px; transition:all .2s;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:var(--navy); font-size:13px; margin:0;">
+              <input type="checkbox" id="confidentialToggle" style="width:17px; height:17px; accent-color:#c44747;">
+              <span>🔒 <b>ໂໝດປ້ອງກັນເອກະສານລັບ</b> (ຕັດ AI ພາຍນອກ &amp; ບໍ່ອັບໂຫຼດໄຟລ໌/ເນື້ອໃນຂຶ້ນ Cloud)</span>
+            </label>
+            <div id="confidentialWarnBanner" style="display:none; margin-top:8px; padding:8px 10px; background:#fdeeee; border:1px solid #f5c2c2; border-radius:8px; color:#9e2a2b; font-size:12px; line-height:1.6;">
+              🛡️ <b>ເປີດການປ້ອງກັນຄວາມລັບແລ້ວ:</b> ລະບົບຈະອ່ານໄຟລ໌ ແລະ ຮ່າງຄຳເຫັນພາຍໃນເຄື່ອງນີ້ເທົ່ານັ້ນ (ບໍ່ສົ່ງໄປ Gemini/Groq), ເກັບໄຟລ໌ສະແກນໄວ້ສະເພາະໃນເຄື່ອງນີ້ ແລະ ຊິ້ງຂຶ້ນ Cloud ສະເພາະເລກທີ-ສະຖານະຕິດຕາມວຽກ.
+            </div>
+          </div>
           <label class="upload" for="fileInput">
             <div class="big">☁️</div>
             <strong>ກົດເພື່ອເລືອກໄຟລ໌ ຫຼື ລາກໄຟລ໌ມາວາງ</strong>
@@ -1794,10 +1804,15 @@
       const name = selectedFile.name.toLowerCase();
 
       const s = getSettings();
+      const isSecret = isConfidentialMode();
       const isPdf = selectedFile.type === 'application/pdf' || name.endsWith('.pdf');
       const isImg = selectedFile.type.startsWith('image/');
 
-      if ((isPdf || isImg) && s.geminiKey && selectedFile.size <= 15 * 1024 * 1024) {
+      if (isSecret) {
+        $('progressText').textContent = '🔒 ໂໝດເອກະສານລັບ: ກຳລັງອ່ານໄຟລ໌ພາຍໃນເຄື່ອງເທົ່ານັ້ນ (ບໍ່ສົ່ງໄປ AI ພາຍນອກ)...';
+      }
+
+      if (!isSecret && (isPdf || isImg) && s.geminiKey && selectedFile.size <= 15 * 1024 * 1024) {
         $('progressBar').style.width = '45%';
         $('progressText').textContent = '👁️ ກຳລັງໃຫ້ Gemini AI ອ່ານຕົວໜັງສືພາສາລາວຈາກໄຟລ໌ໂດຍກົງ...';
         try {
@@ -1912,6 +1927,13 @@
       `- ຂໍ້ສະເໜີ: ສະເໜີຄະນະນຳພະແນກພິຈາລະນາໃຫ້ທິດຊີ້ນຳ ແລະ ມອບໝາຍໃຫ້ຂະແໜງການທີ່ກ່ຽວຂ້ອງຈັດຕັ້ງປະຕິບັດ.`
     ].join('\n');
 
+    if (isConfidentialMode()) {
+      $('docComment').value = buildFallbackDraft();
+      $('progressText').textContent = '🔒 ໂໝດເອກະສານລັບ: ອ່ານໄຟລ໌ ແລະ ຮ່າງຄຳເຫັນພາຍໃນເຄື່ອງສຳເລັດ (ບໍ່ສົ່ງຂໍ້ມູນອອກອິນເຕີເນັດ)';
+      toast('🔒 ປ້ອງກັນຄວາມລັບ: ຮ່າງຄຳເຫັນພາຍໃນເຄື່ອງໂດຍບໍ່ໃຊ້ AI ພາຍນອກ');
+      return;
+    }
+
     if (!s.geminiKey && !s.groqKey) {
       $('docComment').value = buildFallbackDraft();
       $('progressText').textContent = '✅ ອ່ານໄຟລ໌ ແລະ ຮ່າງຄຳເຫັນພື້ນຖານສຳເລັດ (ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ API Key)';
@@ -2007,9 +2029,13 @@
       fileMime: old.fileMime || ''
     };
 
+    const isSecret = isConfidentialMode();
+
     try {
-      if (selectedFile) {
+      if (selectedFile && !isSecret) {
         cloudFileMeta = await uploadOriginalFileToCloud(selectedFile, id);
+      } else if (isSecret) {
+        cloudFileMeta = { fileUrl: '', hasCloudFile: false, fileMime: selectedFile?.type || old.fileMime || '' };
       }
 
       const activeOffice = getActiveOfficeObj();
@@ -2017,6 +2043,7 @@
       const record = {
         ...old,
         id,
+        isConfidential: isSecret,
         office_id: old.office_id || activeOffice.office_id,
         province_name: old.province_name || activeOffice.province_name,
         district_name: old.district_name || activeOffice.district_name,
@@ -2666,9 +2693,83 @@
     }
   }
 
+  const isConfidentialDoc = d => Boolean(d?.isConfidential || d?.priority === 'ລັບ' || d?.priority === 'ລັບທີ່ສຸດ');
+
+  function isConfidentialMode() {
+    const p = $('docPriority')?.value || '';
+    return Boolean($('confidentialToggle')?.checked || p === 'ລັບ' || p === 'ລັບທີ່ສຸດ');
+  }
+
+  function syncConfidentialUI(fromToggle = false) {
+    const toggle = $('confidentialToggle');
+    const prio = $('docPriority');
+    const box = $('confidentialModeBox');
+    const banner = $('confidentialWarnBanner');
+    if (!toggle || !prio) return;
+
+    if (fromToggle) {
+      if (toggle.checked && prio.value !== 'ລັບ' && prio.value !== 'ລັບທີ່ສຸດ') {
+        prio.value = 'ລັບ';
+      } else if (!toggle.checked && (prio.value === 'ລັບ' || prio.value === 'ລັບທີ່ສຸດ')) {
+        prio.value = 'ທຳມະດາ';
+      }
+    } else {
+      toggle.checked = (prio.value === 'ລັບ' || prio.value === 'ລັບທີ່ສຸດ');
+    }
+
+    const active = toggle.checked;
+    if (box) {
+      box.style.background = active ? '#fff5f5' : '#f8fbff';
+      box.style.borderColor = active ? '#c44747' : '#cbd8e6';
+    }
+    if (banner) banner.style.display = active ? 'block' : 'none';
+  }
+
+  if ($('confidentialToggle')) $('confidentialToggle').onchange = () => syncConfidentialUI(true);
+  if ($('docPriority')) $('docPriority').addEventListener('change', () => syncConfidentialUI(false));
+
+  function sanitizeRecordForCloud(record) {
+    if (!isConfidentialDoc(record)) return record;
+    return {
+      ...record,
+      isConfidential: true,
+      subject: '🔒 [ເອກະສານລັບ - ກວດເບິ່ງສະບັບແທ້]',
+      summary: '🔒 ສະຫງວນເນື້ອໃນເອກະສານລັບ (ເກັບສະເພາະໃນເຄື່ອງຮັບ)',
+      comment: '🔒 ສະຫງວນຄຳເຫັນເອກະສານລັບ',
+      text: '',
+      fileName: '',
+      fileUrl: '',
+      hasCloudFile: false,
+      auditLogs: Array.isArray(record.auditLogs)
+        ? record.auditLogs.map(l => ({ ...l, detail: '🔒 ດຳເນີນການກ່ຽວກັບເອກະສານລັບ' }))
+        : []
+    };
+  }
+
+  function mergeLocalConfidentialFields(cloudItem, localOld) {
+    if (!localOld || !isConfidentialDoc(localOld)) return cloudItem;
+    return {
+      ...cloudItem,
+      isConfidential: true,
+      subject: localOld.subject && !localOld.subject.startsWith('🔒 [') ? localOld.subject : cloudItem.subject,
+      summary: localOld.summary && !localOld.summary.startsWith('🔒 ') ? localOld.summary : cloudItem.summary,
+      comment: localOld.comment && !localOld.comment.startsWith('🔒 ') ? localOld.comment : cloudItem.comment,
+      text: localOld.text || cloudItem.text || '',
+      fileName: localOld.fileName || cloudItem.fileName || '',
+      fileMime: localOld.fileMime || cloudItem.fileMime || '',
+      fileBlob: localOld.fileBlob || null
+    };
+  }
+
   $('aiAnalyze').onclick = async () => {
     const d = currentAnalysisDoc();
     if (!d) return toast('ກະລຸນາເລືອກເອກະສານ');
+    if (isConfidentialDoc(d)) {
+      toast('🔒 ເອກະສານລັບ: ຫ້າມສົ່ງໄປ AI ພາຍນອກ — ສະຫຼຸບພາຍໃນເຄື່ອງໃຫ້ແທນ');
+      $('localAnalyze').click();
+      $('analysisResult').textContent = '🔒 [ໂໝດປ້ອງກັນເອກະສານລັບ — ປະມວນຜົນພາຍໃນເຄື່ອງ ບໍ່ສົ່ງໄປ Gemini/Groq]\n\n' + $('analysisResult').textContent;
+      return;
+    }
     if (!d.text) return toast('ເອກະສານບໍ່ມີຂໍ້ຄວາມ. ກະລຸນາອ່ານໄຟລ໌ກ່ອນ');
 
     $('analysisResult').textContent = 'AI ກຳລັງວິເຄາະ...';
@@ -2860,7 +2961,8 @@
 
   async function syncDocToFirebase(record) {
     if (!rtdb || !record?.id) return;
-    const { fileBlob, ...cloudData } = record;
+    const safeRecord = sanitizeRecordForCloud(record);
+    const { fileBlob, ...cloudData } = safeRecord;
     await rtdb.ref('incoming_documents/' + record.id).set(cloudData);
   }
 
@@ -3053,8 +3155,7 @@
         contentType: fileMime
       });
       if (error) throw new Error('ອັບໂຫຼດຂຶ້ນ Supabase Storage ບໍ່ສຳເລັດ: ' + error.message);
-      const { data: pub } = sbClient.storage.from('incoming-files').getPublicUrl(filePath);
-      return { fileUrl: pub.publicUrl, hasCloudFile: true, fileMime };
+      return { fileUrl: 'sb://' + filePath, hasCloudFile: true, fileMime };
     }
 
     // 1. ຖ້າຕັ້ງຄ່າ Cloudinary ໄວ້ ໃຫ້ອັບໂຫຼດຂຶ້ນ Cloudinary ໂດຍກົງ
@@ -3132,7 +3233,18 @@
       return showBlobInViewer(d.fileBlob, d.fileName, d.fileMime);
     }
 
-    // 2. ກວດຫາລິ້ງ Cloudinary
+    // 2. ກວດຫາໄຟລ໌ Private ໃນ Supabase Storage (ສ້າງລິ້ງຊົ່ວຄາວໝົດອາຍຸໃນ 5 ນາທີ)
+    if (d.fileUrl && d.fileUrl.startsWith('sb://') && sbClient) {
+      toast('🔐 ກຳລັງສ້າງລິ້ງປອດໄພຊົ່ວຄາວ...');
+      const storagePath = d.fileUrl.slice(5);
+      const { data: signed, error: signErr } = await sbClient.storage.from('incoming-files').createSignedUrl(storagePath, 300);
+      if (signErr || !signed?.signedUrl) {
+        return toast('❌ ບໍ່ສາມາດເປີດໄຟລ໌ໄດ້ (ກວດສອບສິດ Storage): ' + (signErr?.message || ''));
+      }
+      return openViewerWithSource(signed.signedUrl, d.fileName, d.fileMime);
+    }
+
+    // 3. ກວດຫາລິ້ງພາຍນອກ
     if (d.fileUrl) {
       return openViewerWithSource(d.fileUrl, d.fileName, d.fileMime);
     }
@@ -4286,7 +4398,8 @@
 
   async function syncDocToSupabase(record) {
     if (!sbClient) return;
-    const row = mapDocToDbRow(record);
+    const safeRecord = sanitizeRecordForCloud(record);
+    const row = mapDocToDbRow(safeRecord);
     const { error } = await sbClient.from('incoming_documents').upsert(row, { onConflict: 'id' });
     if (error) throw new Error('Supabase Sync Error: ' + error.message);
   }
@@ -4383,7 +4496,12 @@
     }
 
     sbTotalDocs = count || 0;
-    docs = (data || []).map(mapDbRowToDoc);
+    const localDocs = await dbAll();
+    const localMap = new Map(localDocs.map(x => [x.id, x]));
+    docs = (data || []).map(r => {
+      const mapped = mapDbRowToDoc(r);
+      return mergeLocalConfidentialFields(mapped, localMap.get(mapped.id));
+    });
 
     const sbUrlKey = 'docAutoMigratedSb_' + (sbClient.supabaseUrl || 'default');
     if (sbTotalDocs === 0 && !qText && !st && loadSupabaseData._checkedKey !== sbUrlKey) {
@@ -4644,6 +4762,44 @@
     if (sbClient) loadSupabaseData(1);
     else render();
   };
+
+  // --- 11.5 Browser Anti-Tamper (F12 / Ctrl+U) & Auto-Logout 20 ນາທີ ---
+  document.addEventListener('contextmenu', e => {
+    const tag = (e.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+    e.preventDefault();
+  });
+
+  document.addEventListener('keydown', e => {
+    const key = (e.key || '').toLowerCase();
+    const isDevShortcut =
+      e.key === 'F12' ||
+      (e.ctrlKey && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) ||
+      (e.ctrlKey && key === 'u') ||
+      (e.metaKey && e.altKey && (key === 'i' || key === 'j' || key === 'u'));
+    if (isDevShortcut) {
+      e.preventDefault();
+      toast('🔒 ລະບົບປ້ອງກັນການເປີດເບິ່ງໂຄດເບື້ອງຫຼັງເພື່ອຄວາມປອດໄພຂອງເອກະສານ');
+    }
+  });
+
+  let idleLogoutTimer = null;
+  const IDLE_LIMIT_MS = 20 * 60 * 1000;
+  function resetIdleLogoutTimer() {
+    clearTimeout(idleLogoutTimer);
+    if (!currentUser) return;
+    idleLogoutTimer = setTimeout(() => {
+      if (!currentUser) return;
+      localStorage.removeItem('docCurrentUser');
+      sessionStorage.removeItem('docCurrentUser');
+      currentUser = null;
+      applyAuthSession();
+      toast('⏳ ອອກຈາກລະບົບອັດຕະໂນມັດ ເນື່ອງຈາກບໍ່ມີການໃຊ້ງານເກີນ 20 ນາທີ');
+    }, IDLE_LIMIT_MS);
+  }
+  ['click', 'mousemove', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
+    document.addEventListener(evt, resetIdleLogoutTimer, { passive: true })
+  );
 
   // --- 12. Initialize App ---
   (async () => {
