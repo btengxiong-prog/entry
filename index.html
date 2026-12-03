@@ -1993,6 +1993,78 @@
     toast('📋 ຄັດລອກເນື້ອໃນຂໍຄຳເຫັນແລ້ວ');
   };
 
+  // --- ອັບເດດ ເລກທີ, ວັນທີ ແລະ ຜູ້ສົ່ງ ໃນກ່ອງຄຳເຫັນ (#docComment) ອັດຕະໂນມັດ ---
+  const LAO_MONTH_NAMES = ['ມັງກອນ', 'ກຸມພາ', 'ມີນາ', 'ເມສາ', 'ພຶດສະພາ', 'ມິຖຸນາ', 'ກໍລະກົດ', 'ສິງຫາ', 'ກັນຍາ', 'ຕຸລາ', 'ພະຈິກ', 'ທັນວາ'];
+
+  function fmtLaoFullDate(isoDate) {
+    if (!isoDate) return '';
+    const p = isoDate.split('-');
+    if (p.length !== 3) return fmtDate(isoDate);
+    const day = Number(p[2]);
+    const monthName = LAO_MONTH_NAMES[Number(p[1]) - 1] || p[1];
+    return `${day} ${monthName} ${p[0]}`;
+  }
+
+  function syncDocMetaToComment() {
+    const commentEl = $('docComment');
+    if (!commentEl || !commentEl.value.trim()) return;
+
+    const newNo = ($('docNo')?.value || '').trim();
+    const rawDate = $('docDate')?.value || '';
+    const newLaoDate = rawDate ? fmtLaoFullDate(rawDate) : '';
+    const newSender = ($('docSender')?.value || '').trim();
+
+    const lines = commentEl.value.split('\n');
+    let changed = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].includes('ອີງຕາມ') || lines[i].includes('ອີງໃສ່')) {
+        let line = lines[i];
+
+        // 1. ອັບເດດເລກທີໜັງສື (ເຊັ່ນ: ເລກທີ 695/ມສ ຊຍ.,)
+        if (newNo) {
+          line = line.replace(
+            /(ເລກທີ\s*[:：]?\s*)([^,，\n]+?)(?=\s*(?:,|，|ລົງວັນທີ|ວັນທີ|\n|$))/,
+            `$1${newNo}`
+          );
+        }
+
+        // 2. ອັບເດດວັນທີໜັງສືເປັນຮູບແບບ 12 ສິງຫາ 2026
+        if (newLaoDate) {
+          line = line.replace(
+            /((?:ລົງວັນທີ|ວັນທີ)\s*[:：]?\s*)(?:\d{1,2}\s+(?:ມັງກອນ|ກຸມພາ|ມີນາ|ເມສາ|ພຶດສະພາ|ມິຖຸນາ|ກໍລະກົດ|ສິງຫາ|ກັນຍາ|ຕຸລາ|ພະຈິກ|ທັນວາ)\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2}|—|\.{3})/,
+            `$1${newLaoDate}`
+          );
+        }
+
+        // 3. ອັບເດດຊື່ພາກສ່ວນຜູ້ສົ່ງ (ຫຼັງຄຳວ່າ "ຂອງ ... ກ່ຽວກັບ" ຫຼື "ຂອງ ... ເລື່ອງ")
+        if (newSender) {
+          line = line.replace(
+            /(ຂອງ\s+)([^,，\n]+?)(?=\s*(?:ກ່ຽວກັບ|ເລື່ອງ|,|，|\n|$))/,
+            `$1${newSender}`
+          );
+        }
+
+        if (line !== lines[i]) {
+          lines[i] = line;
+          changed = true;
+        }
+        break;
+      }
+    }
+
+    if (changed) {
+      commentEl.value = lines.join('\n');
+    }
+  }
+
+  if ($('docNo')) $('docNo').addEventListener('input', syncDocMetaToComment);
+  if ($('docSender')) $('docSender').addEventListener('input', syncDocMetaToComment);
+  if ($('docDate')) {
+    $('docDate').addEventListener('input', syncDocMetaToComment);
+    $('docDate').addEventListener('change', syncDocMetaToComment);
+  }
+
   function autoFill(t) {
     const lines = t.split(/\n/).map(x => x.trim()).filter(Boolean);
     const no = t.match(/(?:ເລກທີ|ສະບັບເລກທີ)\s*[:：]?\s*([0-9ລາວ\d]+[\wກ-ຮ\/.-]*)/);
@@ -3193,7 +3265,7 @@
 
   let activeViewerObjectUrl = null;
 
-  function openViewerWithSource(srcUrl, fileName, fileMime) {
+  function openViewerWithSource(srcUrl, fileName, fileMime, onImgErrorFallback = null) {
     $('viewerFileName').textContent = '📄 ' + (fileName || 'ໄຟລ໌ເອກະສານຕົ້ນສະບັບ');
     $('viewerOpenTabBtn').href = srcUrl;
     $('viewerDownloadBtn').href = srcUrl;
@@ -3206,7 +3278,23 @@
     if (isPdf) {
       $('viewerBody').innerHTML = `<iframe src="${srcUrl}" style="width:100%; height:76vh; border:0; background:#fff;"></iframe>`;
     } else if (isImg) {
-      $('viewerBody').innerHTML = `<img src="${srcUrl}" alt="${esc(fileName)}" style="max-width:100%; max-height:76vh; object-fit:contain;">`;
+      $('viewerBody').innerHTML = `<img id="viewerPreviewImg" src="${srcUrl}" alt="${esc(fileName)}" style="max-width:100%; max-height:76vh; object-fit:contain;">`;
+      const imgEl = $('viewerPreviewImg');
+      if (imgEl) {
+        imgEl.onerror = async () => {
+          if (typeof onImgErrorFallback === 'function') {
+            const retried = await onImgErrorFallback();
+            if (retried) return;
+          }
+          $('viewerBody').innerHTML = `
+            <div style="text-align:center; color:#fff; padding:32px;">
+              <div style="font-size:48px; margin-bottom:12px;">⚠️</div>
+              <p style="margin-bottom:8px;">ບໍ່ສາມາດສະແດງຮູບພາບ <b>${esc(fileName)}</b> ໃນໜ້າຈໍນີ້ໄດ້</p>
+              <p class="smalltext" style="color:#cbd5e1; margin-bottom:16px;">ສາເຫດ: ໄຟລ໌ໃນເຄື່ອງອາດໝົດອາຍຸ ຫຼື ຍັງບໍ່ໄດ້ອັບໂຫຼດຂຶ້ນ Supabase Storage</p>
+              <a class="btn gold" href="${srcUrl}" target="_blank" rel="noopener">↗️ ລອງເປີດໃນແທັບໃໝ່</a>
+            </div>`;
+        };
+      }
     } else {
       $('viewerBody').innerHTML = `
         <div style="text-align:center; color:#fff; padding:32px;">
@@ -3218,50 +3306,76 @@
     $('fileViewerModal').classList.add('open');
   }
 
-  function showBlobInViewer(blob, fileName, fileMime) {
+  function showBlobInViewer(blob, fileName, fileMime, onErrorFallback = null) {
     if (activeViewerObjectUrl) URL.revokeObjectURL(activeViewerObjectUrl);
-    activeViewerObjectUrl = URL.createObjectURL(blob);
-    openViewerWithSource(activeViewerObjectUrl, fileName, fileMime || blob.type);
+    const mime = fileMime || blob.type || ((fileName || '').toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+    const safeBlob = new Blob([blob], { type: mime });
+    activeViewerObjectUrl = URL.createObjectURL(safeBlob);
+    openViewerWithSource(activeViewerObjectUrl, fileName, mime, onErrorFallback);
   }
 
-  window.viewOriginalFile = async id => {
-    const d = docs.find(x => x.id === id);
-    if (!d) return;
-
-    // 1. ກວດຫາໄຟລ໌ໃນເຄື່ອງກ່ອນ (IndexedDB)
-    if (d.fileBlob) {
-      return showBlobInViewer(d.fileBlob, d.fileName, d.fileMime);
-    }
-
-    // 2. ກວດຫາໄຟລ໌ Private ໃນ Supabase Storage (ສ້າງລິ້ງຊົ່ວຄາວໝົດອາຍຸໃນ 5 ນາທີ)
+  async function tryOpenFromCloud(d) {
+    // 1. ດຶງໄຟລ໌ຈາກ Supabase Storage ມາເປັນ Blob ໂດຍກົງ
     if (d.fileUrl && d.fileUrl.startsWith('sb://') && sbClient) {
-      toast('🔐 ກຳລັງສ້າງລິ້ງປອດໄພຊົ່ວຄາວ...');
+      toast('🔐 ກຳລັງໂຫຼດໄຟລ໌ຕົ້ນສະບັບຈາກ Supabase Storage...');
       const storagePath = d.fileUrl.slice(5);
-      const { data: signed, error: signErr } = await sbClient.storage.from('incoming-files').createSignedUrl(storagePath, 300);
-      if (signErr || !signed?.signedUrl) {
-        return toast('❌ ບໍ່ສາມາດເປີດໄຟລ໌ໄດ້ (ກວດສອບສິດ Storage): ' + (signErr?.message || ''));
+      const { data: fileData, error: dlErr } = await sbClient.storage.from('incoming-files').download(storagePath);
+      if (!dlErr && fileData && fileData.size > 0) {
+        showBlobInViewer(fileData, d.fileName, d.fileMime || fileData.type);
+        return true;
       }
-      return openViewerWithSource(signed.signedUrl, d.fileName, d.fileMime);
+      const errDetail = dlErr?.message || 'ບໍ່ພົບໄຟລ໌ໃນຖັງເກັບ incoming-files';
+      $('viewerFileName').textContent = '📄 ' + (d.fileName || 'ໄຟລ໌ເອກະສານ');
+      $('viewerBody').innerHTML = `
+        <div style="text-align:center; color:#fff; padding:32px; max-width:480px;">
+          <div style="font-size:46px; margin-bottom:10px;">📂</div>
+          <p style="font-size:15px; margin-bottom:8px;"><b>ບໍ່ພົບໄຟລ໌ຕົ້ນສະບັບໃນ Supabase Storage</b></p>
+          <p class="smalltext" style="color:#cbd5e1; margin-bottom:14px;">ລາຍລະອຽດ: ${esc(errDetail)}<br>(ໄຟລ໌ນີ້ອາດຖືກບັນທຶກໄວ້ກ່ອນເປີດ Storage — ກະລຸນາກົດ "✏️ ເບິ່ງ/ແກ້ໄຂຂໍ້ມູນ" ແລ້ວເລືອກໄຟລ໌ອັບໂຫຼດໃໝ່ອີກຄັ້ງ)</p>
+        </div>`;
+      $('fileViewerModal').classList.add('open');
+      return true;
     }
 
-    // 3. ກວດຫາລິ້ງພາຍນອກ
-    if (d.fileUrl) {
-      return openViewerWithSource(d.fileUrl, d.fileName, d.fileMime);
+    // 2. ລິ້ງພາຍນອກ (ເຊັ່ນ Cloudinary)
+    if (d.fileUrl && !d.fileUrl.startsWith('sb://')) {
+      openViewerWithSource(d.fileUrl, d.fileName, d.fileMime);
+      return true;
     }
 
     // 3. ດຶງຈາກ Firebase Realtime Cloud
     if (d.hasCloudFile && rtdb) {
       toast('⏳ ກຳລັງໂຫຼດໄຟລ໌ຕົ້ນສະບັບຈາກ Cloud...');
       try {
-        const snap = await rtdb.ref('incoming_cloud_files/' + id).once('value');
+        const snap = await rtdb.ref('incoming_cloud_files/' + d.id).once('value');
         const val = snap.val();
         if (val?.dataUrl) {
-          return openViewerWithSource(val.dataUrl, val.fileName || d.fileName, val.fileMime || d.fileMime);
+          openViewerWithSource(val.dataUrl, val.fileName || d.fileName, val.fileMime || d.fileMime);
+          return true;
         }
       } catch (e) {
-        return toast('❌ ໂຫຼດໄຟລ໌ບໍ່ສຳເລັດ: ' + e.message);
+        toast('❌ ໂຫຼດໄຟລ໌ບໍ່ສຳເລັດ: ' + e.message);
       }
     }
+    return false;
+  }
+
+  window.viewOriginalFile = async id => {
+    const d = docs.find(x => x.id === id);
+    if (!d) return;
+
+    // 1. ຖ້າເປັນເອກະສານທີ່ມີລິ້ງ Cloud ແລ້ວ (Supabase / Cloudinary) ໃຫ້ດຶງຈາກ Cloud ກ່ອນເພື່ອຄວາມຊັດເຈນ 100%
+    if (d.fileUrl) {
+      const ok = await tryOpenFromCloud(d);
+      if (ok) return;
+    }
+
+    // 2. ກວດຫາໄຟລ໌ໃນເຄື່ອງ (IndexedDB) ພ້ອມ Fallback ໄປ Cloud ຖ້າ Blob ໃນເຄື່ອງເສຍ
+    if (d.fileBlob && d.fileBlob.size > 0) {
+      return showBlobInViewer(d.fileBlob, d.fileName, d.fileMime, () => tryOpenFromCloud(d));
+    }
+
+    // 3. ກວດຫາໄຟລ໌ໃນ Firebase Cloud (ກໍລະນີບໍ່ມີ fileUrl)
+    if (await tryOpenFromCloud(d)) return;
 
     toast('⚠️ ບໍ່ພົບໄຟລ໌ຕົ້ນສະບັບໃນລະບົບ');
   };
