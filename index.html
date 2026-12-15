@@ -3899,6 +3899,11 @@
     }
 
     if (typeof populateOfficeSelectors === 'function') populateOfficeSelectors();
+    if (isSuper) {
+      ['filterProvinceScope', 'filterOfficeScope', 'filterSubUnitScope', 'reportProvinceScope', 'reportOfficeScope', 'reportSubUnitScope'].forEach(id => {
+        if ($(id)) $(id).value = 'ALL';
+      });
+    }
     populateDocSubUnitSelect();
     setupUserCreationCascade();
     renderUsersTable();
@@ -4289,16 +4294,14 @@
     return officesList.find(o => o.office_id === targetId) || officesList[1] || DEFAULT_OFFICES[1];
   }
 
-  // ກວດສິດການເຂົ້າເຖິງເອກະສານແຕ່ລະສະບັບຕາມ 4 ລະດັບ (ໃຊ້ໄດ້ທັງ Local/Firebase ແລະ Supabase)
+  // 1. ແກ້ໄຂ getRoleScopedDocs: ໃຫ້ super_admin ເຫັນທັງໝົດໂດຍບໍ່ຕັດອອກ
   function getRoleScopedDocs(allList) {
     if (!currentUser) return allList;
     const role = normalizeRole(currentUser.role);
     const myOffice = getActiveOfficeObj();
 
-    // 1. Admin ໃຫຍ່: ເຫັນທັງໝົດທົ່ວປະເທດ
-    if (role === 'super_admin') return allList;
+    if (role === 'super_admin') return Array.isArray(allList) ? allList : [];
 
-    // 2. Admin ແຂວງ: ເຫັນທຸກເມືອງ ແລະ ພະແນກໃນແຂວງຕົນ ແຕ່ບໍ່ເຫັນແຂວງອື່ນ
     if (role === 'province_admin') {
       return allList.filter(d => {
         const docProv = d.province_name || officesList.find(o => o.office_id === d.office_id)?.province_name || myOffice.province_name;
@@ -4306,18 +4309,52 @@
       });
     }
 
-    // 3. Admin ເມືອງ: ເຫັນທຸກໜ່ວຍງານໃນເມືອງຂອງຕົນ (ບໍ່ເຫັນຂັ້ນແຂວງ ຫຼື ເມືອງອື່ນ)
     if (role === 'district_admin') {
       return allList.filter(d => (d.office_id || myOffice.office_id) === myOffice.office_id);
     }
 
-    // 4. ຜູ້ນຳໃຊ້ທົ່ວໄປ: ເຫັນສະເພາະພະແນກ/ເມືອງ ແລະ ຂະແໜງ/ໜ່ວຍງານທີ່ຕົນສັງກັດ
     return allList.filter(d => {
       const sameOffice = (d.office_id || myOffice.office_id) === myOffice.office_id;
       if (!sameOffice) return false;
       if (!currentUser.sub_unit) return true;
       return !d.sub_unit || d.sub_unit === currentUser.sub_unit || d.createdBy === (currentUser.fullName || currentUser.username);
     });
+  }
+
+  // 2. ແກ້ໄຂ applyOfficeScopeFilter: ໃຫ້ super_admin ເຫັນທຸກຂໍ້ມູນເມື່ອເລືອກ ALL
+  function applyOfficeScopeFilter(query, prefix = 'docs') {
+    const activeOffice = getActiveOfficeObj();
+    const role = normalizeRole(currentUser?.role || 'staff');
+    const provSel = $(prefix === 'report' ? 'reportProvinceScope' : 'filterProvinceScope');
+    const offSel = $(prefix === 'report' ? 'reportOfficeScope' : 'filterOfficeScope');
+    const subSel = $(prefix === 'report' ? 'reportSubUnitScope' : 'filterSubUnitScope');
+
+    const provVal = provSel?.value || 'ALL';
+    const offVal = offSel?.value || 'ALL';
+    const subVal = subSel?.value || 'ALL';
+
+    if (role === 'super_admin') {
+      if (provVal && provVal !== 'ALL') query = query.eq('province_name', provVal);
+      if (offVal && offVal !== 'ALL' && offVal !== 'ALL_PROVINCE') query = query.eq('office_id', offVal);
+      if (subVal && subVal !== 'ALL') query = query.eq('sub_unit', subVal);
+      return query;
+    }
+    if (role === 'province_admin') {
+      query = query.eq('province_name', activeOffice.province_name);
+      if (offVal && offVal !== 'ALL' && offVal !== 'ALL_PROVINCE') query = query.eq('office_id', offVal);
+      if (subVal && subVal !== 'ALL') query = query.eq('sub_unit', subVal);
+      return query;
+    }
+    if (role === 'district_admin') {
+      query = query.eq('office_id', activeOffice.office_id);
+      if (subVal && subVal !== 'ALL') query = query.eq('sub_unit', subVal);
+      return query;
+    }
+    query = query.eq('office_id', activeOffice.office_id);
+    if (currentUser?.sub_unit) {
+      query = query.or(`sub_unit.eq.${currentUser.sub_unit},sub_unit.is.null,sub_unit.eq.`);
+    }
+    return query;
   }
 
   function applyUiScopeFiltersLocal(list, prefix = 'docs') {
