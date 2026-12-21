@@ -3611,7 +3611,32 @@
         office_id: u.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY',
         sub_unit: u.sub_unit || ''
       }));
-      await sbClient.from('system_users').upsert(rows, { onConflict: 'username' });
+      const { error } = await sbClient.from('system_users').upsert(rows, { onConflict: 'username' });
+      if (error) {
+        console.warn('Supabase system_users upsert error:', error.message);
+        toast('⚠️ ບັນທຶກລະຫັດໃນເຄື່ອງແລ້ວ ແຕ່ຊິ້ງຂຶ້ນ Supabase ບໍ່ສຳເລັດ: ' + error.message);
+      }
+    }
+  }
+
+  async function fetchCloudUsersIfAvailable() {
+    if (!sbClient) return getUsersList();
+    try {
+      const { data, error } = await sbClient.from('system_users').select('*');
+      if (error || !Array.isArray(data) || !data.length) return getUsersList();
+      const mappedUsers = data.map(u => ({
+        username: u.username,
+        password: u.password,
+        fullName: u.full_name || u.username,
+        role: normalizeRole(u.role),
+        office_id: u.office_id || localStorage.getItem('docDefaultOfficeId') || 'P-XAY',
+        sub_unit: u.sub_unit || ''
+      }));
+      localStorage.setItem('docSystemUsers', JSON.stringify(mappedUsers));
+      renderUsersTable();
+      return mappedUsers;
+    } catch {
+      return getUsersList();
     }
   }
 
@@ -3916,7 +3941,8 @@
       e.preventDefault();
       const u = $('loginUsername').value.trim();
       const p = $('loginPassword').value.trim();
-      const found = getUsersList().find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+      const latestUsers = await fetchCloudUsersIfAvailable();
+      const found = latestUsers.find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
       if (!found) return toast('❌ ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ');
 
       const sessionData = JSON.stringify({
@@ -4980,6 +5006,7 @@
         if ($('supabaseUrlInput')) $('supabaseUrlInput').value = activeSb.url;
         if ($('supabaseKeyInput')) $('supabaseKeyInput').value = activeSb.key;
         await connectSupabase(activeSb.url, activeSb.key);
+        await fetchCloudUsersIfAvailable();
         await applyAuthSession();
         return;
       }
