@@ -680,6 +680,16 @@
             <small>PDF, DOCX, TXT, JPG, PNG (ໄຟລ໌ສະແກນຮອງຮັບ OCR)</small>
           </label>
           <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" hidden>
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" multiple hidden>
+          <div class="actions" style="margin-top:10px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" class="btn small primary" id="cameraScanBtn">📷 ຖ່າຍຮູບສະແກນ (ຫຼາຍໜ້າ)</button>
+            <button type="button" class="btn small" id="pasteGuideBtn">📋 ວາງ (Win+Shift+S / Word / Excel / TXT)</button>
+            <button type="button" class="btn small" id="clearScanQueueBtn" style="display:none;">🗑️ ລ້າງໜ້າທີ່ເລືອກ</button>
+          </div>
+          <div class="smalltext muted" id="pasteHintText" style="text-align:center; margin-top:6px;">
+            ກົດ Ctrl+V ຫຼື ແຕະຄ້າງເພື່ອວາງຮູບສະກຣີນຊັອດ (ຕໍ່ເນື່ອງໄດ້ຫຼາຍໜ້າ) ຫຼື ຂໍ້ຄວາມຈາກ Word, Excel, TXT
+          </div>
+          <div id="scanQueueBar" class="smalltext" style="display:none; margin-top:8px; padding:8px 10px; border:1px dashed #93c5fd; border-radius:8px; background:#f0f7ff;"></div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; flex-wrap:wrap;">
             <div class="file-meta" id="fileMeta" style="margin-top:0;">ຍັງບໍ່ໄດ້ເລືອກໄຟລ໌</div>
             <button type="button" class="btn small" id="previewCurrentFileBtn" style="display:none; background:#e8f1ff; color:var(--blue); border-color:#b8d4f5;">👁️ ເປີດເບິ່ງໄຟລ໌ຕົ້ນສະບັບ</button>
@@ -1356,7 +1366,7 @@
     <p class="sys-dialog-msg" id="sysDialogMsg"></p>
     <input class="sys-dialog-input" id="sysDialogInput" style="display:none;">
     <div class="sys-dialog-actions">
-      <button type="button" class="btn" id="sysDialogCancelBtn">ຍົกເລີກ</button>
+      <button type="button" class="btn" id="sysDialogCancelBtn">ຍົກເລີກ</button>
       <button type="button" class="btn primary" id="sysDialogOkBtn">ຢືນຢັນ</button>
     </div>
   </div>
@@ -1494,7 +1504,12 @@
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === name));
     if (name === 'dashboard') refreshDashboardStats();
     if (name === 'analysis') updateAnalysisSource();
-    if (name === 'reports') renderReports();
+    if (name === 'reports') {
+      Promise.resolve(renderReports()).catch(err => {
+        console.error('renderReports error:', err);
+        toast('⚠️ ໂຫຼດລາຍງານສະຖິຕິບໍ່ສຳເລັດ');
+      });
+    }
   }
   document.querySelectorAll('.nav').forEach(n => n.onclick = () => showPage(n.dataset.page));
 
@@ -1759,6 +1774,8 @@
       $('previewCurrentFileBtn').style.display = 'none';
       $('previewCurrentFileBtn').onclick = null;
     }
+    scanPages = [];
+    renderScanQueueUI();
     $('extractedText').value = '';
     ['docNo', 'docDate', 'docSender', 'docSubject', 'docSummary', 'docDeadline', 'docComment'].forEach(id => $(id).value = '');
     $('docType').selectedIndex = 0;
@@ -1784,6 +1801,221 @@
   }
   $('fileInput').onchange = () => handleFileSelect($('fileInput').files[0]);
 
+  let scanPages = [];
+  let cameraStream = null;
+
+  function renderScanQueueUI() {
+    const bar = $('scanQueueBar');
+    const clearBtn = $('clearScanQueueBtn');
+    if (!bar) return;
+    if (!scanPages.length) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'block';
+    if (clearBtn) clearBtn.style.display = 'inline-block';
+    bar.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+        <b>📚 ຄິວໜ້າສະແກນ / ວາງແລ້ວ: ${scanPages.length} ໜ້າ</b>
+        <button type="button" class="btn small primary" id="reOcrQueueBtn">🔍 ອ່ານ OCR ລວມທຸກໜ້າ</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        ${scanPages.map((p, i) => `<div>ໜ້າ ${i + 1}: <b>${esc(p.name)}</b> (${(p.text || '').trim().length} ຕົວອັກສອນ)</div>`).join('')}
+      </div>
+    `;
+    const reBtn = $('reOcrQueueBtn');
+    if (reBtn) reBtn.onclick = () => rebuildCombinedFromQueue(true);
+  }
+
+  async function extractTextFromFileLocal(file) {
+    const name = (file.name || '').toLowerCase();
+    const isPdf = file.type === 'application/pdf' || name.endsWith('.pdf');
+    const isImg = (file.type || '').startsWith('image/') || /\.(jpg|jpeg|png|webp)$/.test(name);
+
+    if (isPdf) {
+      const data = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data }).promise;
+      const parts = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        parts.push(content.items.map(x => x.str).join(' '));
+      }
+      let txt = parts.join('\n\n');
+      if (!txt.trim()) {
+        const worker = await Tesseract.createWorker('lao+eng');
+        try {
+          const ocrParts = [];
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const vp = page.getViewport({ scale: 2.0 });
+            const canvas = document.createElement('canvas');
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+            const res = await worker.recognize(canvas);
+            ocrParts.push(res.data.text);
+          }
+          txt = ocrParts.join('\n\n');
+        } finally {
+          await worker.terminate();
+        }
+      }
+      return sanitizeLaoText(txt);
+    }
+
+    if (name.endsWith('.docx')) {
+      const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      return sanitizeLaoText(result.value || '');
+    }
+
+    if (isImg) {
+      const worker = await Tesseract.createWorker('lao+eng');
+      try {
+        const res = await worker.recognize(file);
+        return sanitizeLaoText(res.data.text || '');
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    return sanitizeLaoText(await file.text());
+  }
+
+  async function rebuildCombinedFromQueue(runAiDraft = false) {
+    const combined = scanPages
+      .map((p, idx) => `--- ໜ້າທີ່ ${idx + 1} (${p.name}) ---\n${(p.text || '').trim()}`)
+      .filter(Boolean)
+      .join('\n\n');
+
+    $('extractedText').value = combined;
+    if (combined.trim()) {
+      autoFill(combined);
+      if (runAiDraft) await aiDraftLeadershipOpinion(combined);
+    }
+    renderScanQueueUI();
+  }
+
+  async function appendPageToQueue(file, preText = null) {
+    if (!file) return;
+    const idx = scanPages.length + 1;
+    const stamped = new File([file], file.name || `scan-p${idx}-${Date.now()}.jpg`, { type: file.type || 'image/jpeg' });
+    selectedFile = stamped;
+    $('fileMeta').textContent = `ລວມ ${idx} ໜ້າ · ຫຼ້າສຸດ: ${stamped.name} · ${(stamped.size / 1024 / 1024).toFixed(2)} MB`;
+    if ($('previewCurrentFileBtn')) {
+      $('previewCurrentFileBtn').style.display = 'inline-block';
+      $('previewCurrentFileBtn').onclick = () => showBlobInViewer(stamped, stamped.name, stamped.type);
+    }
+    if (!$('docSubject').value) $('docSubject').value = stamped.name.replace(/\.[^.]+$/, '');
+
+    $('progressBar').style.background = 'var(--blue)';
+    $('progressBar').style.width = '35%';
+    $('progressText').textContent = `ກຳລັງອ່ານໜ້າທີ່ ${idx}...`;
+
+    const text = preText !== null ? sanitizeLaoText(preText) : await extractTextFromFileLocal(stamped);
+    scanPages.push({ name: stamped.name, file: stamped, text });
+
+    $('progressBar').style.width = '100%';
+    $('progressBar').style.background = 'var(--green)';
+    $('progressText').textContent = `✅ ເພີ່ມໜ້າທີ່ ${idx} ເຂົ້າຄິວແລ້ວ (ທັງໝົດ ${scanPages.length} ໜ້າ)`;
+    await rebuildCombinedFromQueue(scanPages.length === 1);
+  }
+
+  function ensureCameraModal() {
+    let modal = $('liveCameraModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'liveCameraModal';
+    modal.className = 'viewer-modal';
+    modal.innerHTML = `
+      <div class="viewer-box" style="max-width:720px;">
+        <div class="viewer-head">
+          <strong>📷 ກ້ອງຖ່າຍຮູບສະແກນເອກະສານ (ຫຼາຍໜ້າ)</strong>
+          <button type="button" class="btn small danger" id="closeLiveCameraBtn">✕ ປິດກ້ອງ</button>
+        </div>
+        <div class="viewer-body" style="flex-direction:column; gap:12px; padding:16px; min-height:auto;">
+          <video id="liveCameraVideo" autoplay playsinline style="width:100%; max-height:58vh; border-radius:10px; background:#000;"></video>
+          <canvas id="liveCameraCanvas" hidden></canvas>
+          <div class="actions" style="justify-content:center;">
+            <button type="button" class="btn primary" id="capturePhotoBtn">📸 ຖ່າຍໜ້ານີ້ເພີ່ມເຂົ້າຄິວ</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const stopCam = () => {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      modal.classList.remove('open');
+    };
+    $('closeLiveCameraBtn').onclick = stopCam;
+    $('capturePhotoBtn').onclick = async () => {
+      const video = $('liveCameraVideo');
+      const canvas = $('liveCameraCanvas');
+      if (!video || !video.videoWidth) return toast('ກ້ອງຍັງບໍ່ພ້ອມ');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      canvas.toBlob(async blob => {
+        if (!blob) return;
+        const pageNo = scanPages.length + 1;
+        const photoFile = new File([blob], `camera-p${pageNo}-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        await appendPageToQueue(photoFile);
+        toast(`📸 ຖ່າຍໜ້າທີ່ ${pageNo} ແລ້ວ — ສາມາດຖ່າຍໜ້າຕໍ່ໄປໄດ້ເລີຍ`);
+      }, 'image/jpeg', 0.92);
+    };
+    return modal;
+  }
+
+  async function openLiveCameraScanner() {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const modal = ensureCameraModal();
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        $('liveCameraVideo').srcObject = cameraStream;
+        modal.classList.add('open');
+        return;
+      } catch (err) {
+        console.warn('getUserMedia fallback to cameraInput:', err);
+      }
+    }
+    $('cameraInput')?.click();
+  }
+
+  if ($('cameraInput')) {
+    $('cameraInput').onchange = async () => {
+      const files = Array.from($('cameraInput').files || []);
+      $('cameraInput').value = '';
+      for (const f of files) {
+        await appendPageToQueue(f);
+      }
+    };
+  }
+  if ($('cameraScanBtn')) {
+    $('cameraScanBtn').onclick = openLiveCameraScanner;
+  }
+  if ($('clearScanQueueBtn')) {
+    $('clearScanQueueBtn').onclick = () => {
+      scanPages = [];
+      renderScanQueueUI();
+      toast('ລ້າງຄິວໜ້າສະແກນແລ້ວ');
+    };
+  }
+  if ($('pasteGuideBtn')) {
+    $('pasteGuideBtn').onclick = () => {
+      $('extractedText')?.focus();
+      toast('ກົດ Ctrl+V (ຫຼື ແຕະຄ້າງແລ້ວ Paste) ເພື່ອວາງຮູບ Win+Shift+S ຫຼື ຂໍ້ຄວາມ Word/Excel/TXT');
+    };
+  }
+
   const uploadZone = document.querySelector('.upload');
   uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.background = '#eaf3ff'; });
   uploadZone.addEventListener('dragleave', () => uploadZone.style.background = '#f8fbff');
@@ -1791,6 +2023,70 @@
     e.preventDefault();
     uploadZone.style.background = '#f8fbff';
     handleFileSelect(e.dataTransfer.files[0]);
+  });
+
+  function formatPastedTableOrText(plain, html) {
+    if (html && /\<table/i.test(html)) {
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      const rows = Array.from(box.querySelectorAll('tr')).map(tr =>
+        Array.from(tr.querySelectorAll('th,td')).map(td => (td.innerText || '').trim()).join(' | ')
+      ).filter(Boolean);
+      if (rows.length) return rows.join('\n');
+    }
+    const clean = (plain || '').replace(/\r\n/g, '\n').trim();
+    if (!clean) return '';
+    if (clean.includes('\t')) {
+      return clean.split('\n').map(r => r.split('\t').map(c => c.trim()).join(' | ')).join('\n');
+    }
+    return clean;
+  }
+
+  document.addEventListener('paste', async e => {
+    if (!$('page-upload')?.classList.contains('active')) return;
+    const cd = e.clipboardData;
+    if (!cd) return;
+
+    // 1) ກວດຮູບພາບກ່ອນ (ເຊັ່ນ Win+Shift+S) -> ຕໍ່ເຂົ້າ scanPages ໂດຍບໍ່ລືບໜ້າກ່ອນໜ້າ
+    for (const item of cd.items || []) {
+      if (item.type && item.type.startsWith('image/')) {
+        const blob = item.getAsFile();
+        if (blob) {
+          e.preventDefault();
+          const pageNo = scanPages.length + 1;
+          const imgFile = new File([blob], `clipboard-p${pageNo}-${Date.now()}.png`, { type: blob.type || 'image/png' });
+          toast(`📋 ຮັບຮູບໜ້າທີ່ ${pageNo} ແລ້ວ — ກຳລັງອ່ານ OCR...`);
+          await appendPageToQueue(imgFile);
+          return;
+        }
+      }
+    }
+
+    // 2) ກວດຂໍ້ຄວາມ / ຕາຕະລາງ (Word, Excel, TXT) -> ຕໍ່ທ້າຍເນື້ອໃນເດີມ
+    const active = document.activeElement;
+    const isTextInput = active && (active.tagName === 'INPUT' || (active.tagName === 'TEXTAREA' && active.id !== 'extractedText'));
+    if (isTextInput) return;
+
+    const formatted = formatPastedTableOrText(cd.getData('text/plain'), cd.getData('text/html'));
+    if (!formatted) return;
+
+    const sanitized = sanitizeLaoText(formatted);
+    if (active?.id === 'extractedText') {
+      e.preventDefault();
+      const ta = $('extractedText');
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const sep = start > 0 && !ta.value.slice(0, start).endsWith('\n\n') ? '\n\n' : '';
+      ta.value = ta.value.slice(0, start) + sep + sanitized + ta.value.slice(end);
+    } else {
+      e.preventDefault();
+      const pageNo = scanPages.length + 1;
+      scanPages.push({ name: `clipboard-text-p${pageNo}`, file: null, text: sanitized });
+      await rebuildCombinedFromQueue(scanPages.length === 1);
+    }
+    autoFill($('extractedText').value);
+    $('progressText').textContent = `✅ ຕໍ່ຂໍ້ຄວາມໜ້າທີ່ ${Math.max(1, scanPages.length)} ສຳເລັດ (ບໍ່ລືບໜ້າເກົ່າ)`;
+    toast('📋 ວາງຕໍ່ເນື່ອງເຂົ້າລະບົບແລ້ວ');
   });
 
   async function readSelected() {
@@ -2747,12 +3043,12 @@
     const runProvider = p => p === 'gemini' ? fetchGemini(prompt, source, s) : fetchGroq(prompt, source, s);
 
     try {
-      const result = sanitizeLaoText(await runProvider(primary));
+      const result = sanitizeLaoText(await runProvider(primary, source));
       return { text: result, provider: primary === 'gemini' ? 'Google Gemini' : 'Groq AI', isFallback: false };
     } catch (primaryErr) {
       if (s.enableFallback === false) throw primaryErr;
       try {
-        const fallbackResult = sanitizeLaoText(await runProvider(secondary));
+        const fallbackResult = sanitizeLaoText(await runProvider(secondary, source));
         return {
           text: fallbackResult,
           provider: secondary === 'gemini' ? 'Google Gemini' : 'Groq AI',
@@ -2960,6 +3256,8 @@
       toast('ກູ້ຄືນຂໍ້ມູນສຳເລັດ');
     } catch (e) {
       toast('ກູ້ຄືນບໍ່ສຳເລັດ: ' + e.message);
+    } finally {
+      $('restoreFile').value = '';
     }
   };
 
@@ -3057,8 +3355,11 @@
         const currentOpts = firebase.app().options || {};
         if (currentOpts.databaseURL !== cfg.databaseURL || currentOpts.apiKey !== cfg.apiKey) {
           firebase.app().delete().then(() => {
-            firebase.initializeApp(cfg);
+            if (!firebase.apps.length) firebase.initializeApp(cfg);
             attachRealtimeListeners();
+          }).catch(err => {
+            console.error(err);
+            updateSyncUI('error', '❌ ປ່ຽນ Firebase App ບໍ່ສຳເລັດ: ' + err.message);
           });
           return true;
         }
@@ -4581,40 +4882,7 @@
     if (error) throw new Error('Supabase Sync Error: ' + error.message);
   }
 
-  function applyOfficeScopeFilter(query, prefix = 'docs') {
-    const activeOffice = getActiveOfficeObj();
-    const role = normalizeRole(currentUser?.role || 'staff');
-    const provSel = $(prefix === 'report' ? 'reportProvinceScope' : 'filterProvinceScope');
-    const offSel = $(prefix === 'report' ? 'reportOfficeScope' : 'filterOfficeScope');
-    const subSel = $(prefix === 'report' ? 'reportSubUnitScope' : 'filterSubUnitScope');
-
-    const provVal = provSel?.value || 'ALL';
-    const offVal = offSel?.value || 'ALL_PROVINCE';
-    const subVal = subSel?.value || 'ALL';
-
-    if (role === 'super_admin') {
-      if (provVal !== 'ALL') query = query.eq('province_name', provVal);
-      if (offVal !== 'ALL' && offVal !== 'ALL_PROVINCE') query = query.eq('office_id', offVal);
-      if (subVal !== 'ALL') query = query.eq('sub_unit', subVal);
-      return query;
-    }
-    if (role === 'province_admin') {
-      query = query.eq('province_name', activeOffice.province_name);
-      if (offVal !== 'ALL' && offVal !== 'ALL_PROVINCE') query = query.eq('office_id', offVal);
-      if (subVal !== 'ALL') query = query.eq('sub_unit', subVal);
-      return query;
-    }
-    if (role === 'district_admin') {
-      query = query.eq('office_id', activeOffice.office_id);
-      if (subVal !== 'ALL') query = query.eq('sub_unit', subVal);
-      return query;
-    }
-    query = query.eq('office_id', activeOffice.office_id);
-    if (currentUser?.sub_unit) {
-      query = query.or(`sub_unit.eq.${currentUser.sub_unit},sub_unit.is.null,sub_unit.eq.`);
-    }
-    return query;
-  }
+  // ບໍ່ຕ້ອງສ້າງໃໝ່ — ລຶບບລັອກທີ 2 ອອກໃຫ້ເຫຼືອແຕ່ຟັງຊັນ applyOfficeScopeFilter ອັນທຳອິດ (ທີ່ມີ guard ກວດ `provVal && provVal !== 'ALL'`)
 
   async function refreshSupabaseStats() {
     if (!sbClient) return;
