@@ -16,8 +16,9 @@ jobs:
           ENTRY_SUPABASE_ANON_KEY: ${{ secrets.ENTRY_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
+          BASE_URL="${ENTRY_SUPABASE_URL%/}"
           STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
-            "${ENTRY_SUPABASE_URL}/rest/v1/docflow_v2_documents?select=id&limit=1" \
+            "${BASE_URL}/rest/v1/incoming_documents?select=id&limit=1" \
             -H "apikey: ${ENTRY_SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${ENTRY_SUPABASE_ANON_KEY}")
           echo "HTTP Status: ${STATUS}"
