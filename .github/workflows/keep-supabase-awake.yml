@@ -1,1 +1,27 @@
+name: Keep Entry Supabase Awake
 
+on:
+  schedule:
+    # ແລ່ນທຸກໆ 3 ມື້ ເວລາ 02:00 UTC (09:00 ຕາມເວລາລາວ)
+    - cron: '0 2 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-entry-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Entry Supabase REST API
+        env:
+          ENTRY_SUPABASE_URL: ${{ secrets.ENTRY_SUPABASE_URL }}
+          ENTRY_SUPABASE_ANON_KEY: ${{ secrets.ENTRY_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            "${ENTRY_SUPABASE_URL}/rest/v1/docflow_v2_documents?select=id&limit=1" \
+            -H "apikey: ${ENTRY_SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${ENTRY_SUPABASE_ANON_KEY}")
+          echo "HTTP Status: ${STATUS}"
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "Entry Supabase ping failed with status ${STATUS}"
+            exit 1
+          fi
